@@ -111,6 +111,24 @@ Použitá je existujúca akadémia (žiadny druhý systém): rovnaké tabuľky, 
 - Presmerovanie podľa posledného tímu platí len pre vstup na `/dashboard` bez odkazujúcej stránky z aplikácie.
 - Tlačidlá okna a Zázemia po úspechu obnovia stránku.
 
+## Záverečné opravy pred testovacím nasadením (2026-12-01, po schválení prepínača)
+
+**1. Etapa 5 – spracovanie a súbeh (migrácie 04 a 05 sa zmenili)**
+- *Celkový limit:* limit `finalize_batch` (20 manažérov, testovacia hodnota) platil na JEDNU skupinu Tour, takže požiadavka s viacerými Tour mohla spracovať násobok. Teraz je to jeden rozpočet na celú požiadavku (zvyšok sa odpočítava skupinám od najnovšej sezóny). Test: dve skupiny po 12 manažéroch, limit 5 → spracovaných 5 manažérov celkovo (pôvodný kód 10).
+- *Deadlock:* (a) čítanie výsledkov už nikdy nečaká na manažéra, ktorého práve spracúva iný (try-lock, preskočí sa a dokončí neskôr; test: požiadavka sa vráti pod 4 s, pôvodný kód čakal 5 s); (b) poradie zámkov je všade `academy_train` → `academy_cap` (nástupca a jeho zrušenie boli opačne než prepustenie, čo vo vlastnom teste spôsobilo skutočný deadlock pri súbežnom prepustení a určení nástupcu; teraz 0 deadlockov v 3 kolách po 6 súbežných volaní).
+- *Výsledok juniora, ktorý odíde počas Tour:* odchod pred začiatkom Tour štart zruší; odchod počas už začatej Tour (herný týždeň je aktuálny alebo starší) junior Tour OKAMŽITE odpretekuje s tým, čo má, výsledok sa uloží a ostane na stránke aj po odchode; hotové výsledky sa nedotknú a skupina nikdy nečaká na odídeného. Prepustenie navyše vždy najprv natrénuje dlžné týždne (hotové už v migrácii 03).
+- Nové testy v `academy_races.test.sh` (sekcia 11) som spustil aj proti starým verziám 04 a 05: zlyhali (9 kontrol), na novom kóde prechádzajú.
+
+**2. Diagnostika kalendára V2 bola nepresná a je opravená.** Pôvodná kontrola porovnávala len množinu týždňov (2, 4, 6, 8, 10), nie priradenie Tour, nevidela nesúlad príznaku a tabuľky a neukazovala konflikty. Teraz sú samostatné riadky: presné priradenie Highlands 2 / Danube 4 / Coastal 6 / Northern Crown 8 / Silver Horizon 10; príznak `calendar_v2_active` (vrátane NESÚLADU príznaku a tabuľky); počet riadkov `calendar_v2_conflicts()` (len informácia). Overené na 4 stavoch databázy: čerstvé migrácie (starý kalendár 2, 5, 5, 7, 9 → WARN), starý kalendár, po `activate_game_calendar_v2`, a ručne posunutá Tour pri zapnutom príznaku → WARN s nesúladom. **Dôležité zistenie:** po spustení migrácií ostáva kalendár STARÝ (Danube a Coastal v tom istom týždni 5), kým sa vedome nespustí `select public.activate_game_calendar_v2();`. Na ostrej databáze to musíš skontrolovať a rozhodnúť ty; akadémia pre správne preteky V2 potrebuje.
+
+**3. Screenshoty** v `docs/akademia/screenshoty/` sú nové (17 záberov z aktuálneho kódu; staré, sponzorské a chybové snímky sú odstránené): 01 Rookie bez akadémie, 02 okno založenia, 03 hlavný tím s prepínačom, 04 akadémia U23, 05 akadémia U19, 06 samostatné menu, 07 juniori a detaily, 08 a 09 Zázemie hlavného tímu (založená akadémia / možnosť založenia), 10 a 11 mobil, 12 mobilné menu, 13 a 14 Rookie po zostupe s juniormi, 15–17 Nové talenty, Preteky, Kalendár. Všetky vracajú stav 200 (overené skriptom). Sú zo vzorových údajov bez databázy; červený pruh „Termíny sa nedajú overiť“ je preto, že lokálne nie je databáza.
+
+**4. Testovacie nasadenie:** `AKADEMIA_TESTOVACIE_NASADENIE.md` a SQL v `supabase/staging/` (celá databáza do nového Supabase projektu overená na čistom Postgrese 16, presun testera medzi ligami overený).
+
+**5. Rollbacky:** poradie 06 → 05 → 04 → 03 → 02 → 01 overené (6 z 6 bez chyby, 0 zvyšných objektov akadémie, opätovné nasadenie prešlo). Zistil som, že po zrušení 02 ostávali dve prázdne funkcie (`academy_require_founded`, `academy_after_due_junior`); rollback 02 ich teraz maže.
+
+**Výsledky testov (finálny beh):** SQL: facility 85, foundation 102, training 42, races 77, departure 49, founding 57 – všetko PASS; TS 75 OK z 76 (starý `sponsors/catalog.test.ts`); typecheck 0 chýb; i18n OK (1044 kľúčov × 7); `next build` OK.
+
 ## Čo nie je hotové / čo som nemohol overiť
 
 - Etapy 7–8 (trh, záverečné testovanie) – nezačaté. Povinný odchod čaká na trh v stave `departed`; ceny ani pokuty nie sú.

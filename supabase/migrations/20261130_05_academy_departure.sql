@@ -67,8 +67,8 @@ declare v_uid uuid := auth.uid(); v_now timestamptz := clock_timestamp(); r publ
 begin
   if v_uid is null then raise exception 'not_authenticated'; end if;
   if not public.academy_enabled() then raise exception 'academy_disabled'; end if;
+  perform public.academy_process_due(v_uid);                                       -- the due weeks and departures first          -- lock order everywhere: academy_train FIRST, then academy_cap
   perform pg_advisory_xact_lock(hashtextextended('academy_cap:' || v_uid::text, 0));
-  perform public.academy_process_due(v_uid);                                       -- the due weeks and departures first
   select * into r from public.academy_riders where id = p_rider_id and manager_id = v_uid and status = 'active' for update;
   if not found then raise exception 'junior_not_found'; end if;
   if r.is_successor then return; end if;
@@ -91,8 +91,8 @@ declare v_uid uuid := auth.uid(); v_now timestamptz := clock_timestamp(); r publ
 begin
   if v_uid is null then raise exception 'not_authenticated'; end if;
   if not public.academy_enabled() then raise exception 'academy_disabled'; end if;
+  perform public.academy_process_due(v_uid);          -- lock order everywhere: academy_train FIRST, then academy_cap
   perform pg_advisory_xact_lock(hashtextextended('academy_cap:' || v_uid::text, 0));
-  perform public.academy_process_due(v_uid);
   select * into r from public.academy_riders where manager_id = v_uid and status = 'active' and is_successor for update;
   if not found then return; end if;
   update public.academy_riders set is_successor = false, successor_since = null where id = r.id;

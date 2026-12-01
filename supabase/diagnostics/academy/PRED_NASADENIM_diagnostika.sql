@@ -116,14 +116,32 @@ res(area, chk, status, detail, ord) as (
     coalesce((select (cnt1.n - cnt2.n)::text from cnt cnt1, cnt cnt2 where cnt1.tbl = 'profiles' and cnt2.tbl = 'player_facilities'), '?'), 65
   -- G. calendar
   union all select 'kalendár', 'game_calendar_info()', 'INFO', coalesce((select info from cal), 'funkcia chýba'), 70
-  union all select 'kalendár', 'kalendár V2 aktívny a Tour v týždňoch 2, 4, 6, 8, 10',
+  union all select 'kalendár', 'Tour v týždňoch V2 (Highlands 2, Danube 4, Coastal 6, Northern Crown 8, Silver Horizon 10) – presné priradenie',
     case when (select info from cal) is null then 'FAIL'
-         when (select info from cal)::jsonb -> 'v2_active' = 'true'::jsonb
-              and (select array_agg(value::int order by value::int) from jsonb_each_text((select info from cal)::jsonb -> 'tours')) = array[2,4,6,8,10] then 'OK' else 'WARN' end,
-    case when (select info from cal) is null then 'chýba' else
-      'v2_active=' || ((select info from cal)::jsonb ->> 'v2_active') || '; týždne Tour: ' ||
-      coalesce((select string_agg(value, ',' order by value::int) from jsonb_each_text((select info from cal)::jsonb -> 'tours')), '(žiadne)') ||
-      case when (select info from cal)::jsonb -> 'v2_active' <> 'true'::jsonb then '  → kalendár V2 NIE JE aktívny; akadémia ho nepotrebuje na migrácie, ale juniorské preteky (etapa 5) sa riadia týmito týždňami' else '' end end, 71
+         when (select count(*) from jsonb_each_text((select info from cal)::jsonb -> 'tours') t(k, v)
+                where (k, v) in (('highlands-tour','2'),('danube-tour','4'),('coastal-tour','6'),('northern-crown-tour','8'),('silver-horizon-tour','10'))) = 5
+              and (select count(*) from jsonb_each_text((select info from cal)::jsonb -> 'tours')) = 5 then 'OK'
+         else 'WARN' end,
+    case when (select info from cal) is null then 'funkcia game_calendar_info() chýba'
+         else 'tour_schedule: ' || coalesce((select string_agg(k || '@' || v, ', ' order by v::int, k) from jsonb_each_text((select info from cal)::jsonb -> 'tours') t(k, v)), '(prázdna)')
+              || case when (select count(*) from jsonb_each_text((select info from cal)::jsonb -> 'tours')) = 0 then '  → tabuľka je prázdna' else '' end end, 71
+  union all select 'kalendár', 'príznak kalendára V2 (game_calendar_settings.calendar_v2_active)',
+    case when (select info from cal) is null then 'FAIL'
+         when ((select info from cal)::jsonb -> 'v2_active' = 'true'::jsonb) and (select count(*) from jsonb_each_text((select info from cal)::jsonb -> 'tours') t(k, v)
+                where (k, v) in (('highlands-tour','2'),('danube-tour','4'),('coastal-tour','6'),('northern-crown-tour','8'),('silver-horizon-tour','10'))) = 5 then 'OK'
+         when ((select info from cal)::jsonb -> 'v2_active' = 'true'::jsonb) then 'WARN'
+         else 'WARN' end,
+    case when (select info from cal) is null then 'chýba'
+         else 'v2_active=' || ((select info from cal)::jsonb ->> 'v2_active') ||
+           case when ((select info from cal)::jsonb -> 'v2_active' = 'true'::jsonb) and (select count(*) from jsonb_each_text((select info from cal)::jsonb -> 'tours') t(k, v)
+                       where (k, v) in (('highlands-tour','2'),('danube-tour','4'),('coastal-tour','6'),('northern-crown-tour','8'),('silver-horizon-tour','10'))) <> 5
+                then '  → NESÚLAD: príznak je zapnutý, ale týždne Tour nezodpovedajú V2'
+                when (select info from cal)::jsonb -> 'v2_active' <> 'true'::jsonb
+                then '  → kalendár V2 NIE JE aktívny. Juniorské preteky (etapa 5) čítajú týždne z tour_schedule; so starým kalendárom (Danube a Coastal v tom istom týždni 5) by akadémia nebola správna. Aktivácia je jeden vedomý krok mimo akadémie: najprv prečítaj riadok „konflikty kalendára V2“, potom select public.activate_game_calendar_v2();'
+                else '' end end, 72
+  union all select 'kalendár', 'konflikty kalendára V2 (len informácia, čo by aktivácia posunula; nič sa nemení)', 'INFO',
+    case when to_regprocedure('public.calendar_v2_conflicts()') is null then 'funkcia ešte neexistuje'
+         else (xpath('/row/c/text()', query_to_xml('select count(*) || '' riadkov (zoznam: select * from public.calendar_v2_conflicts();)'' c from public.calendar_v2_conflicts()', false, true, '')))[1]::text end, 73
   union all select 'kalendár', 'začiatok sezóny 1', 'INFO', coalesce((select (info::jsonb ->> 'season_one_start') from cal), '?') || '  (herný týždeň teraz: ' || coalesce(case when to_regprocedure('public.game_week_index(timestamptz)') is null then null else (xpath('/row/c/text()', query_to_xml('select public.game_week_index(now())::text c', false, true, '')))[1]::text end, '?') || ')', 72
   -- H. switches and data
   union all select 'prepínače', 'Development V2 zapnutý', 'INFO', coalesce(case when to_regprocedure('public.development_model_enabled()') is null then null else (xpath('/row/c/text()', query_to_xml('select public.development_model_enabled()::text c', false, true, '')))[1]::text end, '?'), 80

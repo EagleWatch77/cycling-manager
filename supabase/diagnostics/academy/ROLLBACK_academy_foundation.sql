@@ -14,5 +14,8 @@ drop function if exists public.academy_reveal_stage(timestamptz, timestamptz), p
   public.academy_candidate_attrs(int, jsonb, float8, float8, float8, jsonb), public.academy_aptitude(int), public.academy_aptitude_group(int, float8[], float8, jsonb),
   public.academy_shape_weak(text), public.academy_shape_strong(text), public.academy_shape_name(int), public.academy_attr(float8), public.academy_round(float8),
   public.academy_normal(), public.academy_gauss(), public.academy_rand(), public.academy_enabled(), public.academy_cfg(text);
+-- the placeholders created by migrations 02 / 03 (the gate of founding and the stage-6 step), left over when 05 / 06 were rolled back first
+drop function if exists public.academy_require_founded(uuid);
+drop function if exists public.academy_after_due_junior(uuid);
 drop table if exists public.academy_surnames, public.academy_first_names, public.academy_countries, public.academy_settings, public.academy_config;
 commit;

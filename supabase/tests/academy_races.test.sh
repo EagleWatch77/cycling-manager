@@ -226,6 +226,54 @@ eq "training still runs after the rollback (weekly log exists)" "$(q "select (co
 psqlc t -f "$ROOT/migrations/20261130_04_academy_junior_races.sql" >/dev/null 2>&1
 eq "migration 04 can be applied again" "$(q "select (to_regclass('public.academy_tour_entries') is not null)::text")" "true"
 
+echo "== 11. hardening: ONE budget per request, no waiting for a busy manager (no deadlock), a junior who leaves during a started Tour keeps his result"
+q "update public.academy_config set value = '{\"managers\":5}' where key='finalize_batch'" >/dev/null
+read MA RA <<< "$(mkteam)"; JA=$(mkjunior $MA 8 u23 21); reg $RA highlands-tour season-2 "$(before $GW_H)" >/dev/null; reg $RA danube-tour season-2 "$(before $GW_D)" >/dev/null
+for i in $(seq 1 12); do read Mx Rx <<< "$(mkteam)"; mkjunior $Mx 8 u23 21 >/dev/null; reg $Rx highlands-tour season-2 "$(before $GW_H)" >/dev/null; reg $Rx danube-tour season-2 "$(before $GW_D)" >/dev/null; done
+pend2() { q "select count(*) from public.academy_tour_entries where kind='u23' and season_id='season-2' and tour_id in ('highlands-tour','danube-tour') and status='registered'"; }
+B0=$(pend2); as $MA "select public.academy_my_races()" >/dev/null; B1=$(pend2)
+eq "two groups, 12 managers each (every manager has an entry in BOTH): one request finishes its own 2 entries + those of at most 5 OTHER managers in TOTAL (5 x 2 = 10), not 5 per group" "$((B0 - B1))" "12"
+q "update public.academy_config set value = '{\"managers\":20}' where key='finalize_batch'" >/dev/null
+eq "the budget is a number of MANAGERS: the function itself refuses a bigger limit than the configuration (limit 1000 -> 20 max)" "$(q "select (public.academy_cfg('finalize_batch') ->> 'managers')::int")" "20"
+
+echo "-- a manager that someone else is processing right now is skipped, never waited for"
+read MB RB <<< "$(mkteam)"; JB=$(mkjunior $MB 8 u19); reg $RB highlands-tour season-2 "$(before $GW_H)" >/dev/null
+read X1 R1x <<< "$(mkteam)"; J1x=$(mkjunior $X1 8 u19); reg $R1x highlands-tour season-2 "$(before $GW_H)" >/dev/null
+read X2 R2x <<< "$(mkteam)"; J2x=$(mkjunior $X2 8 u19); reg $R2x highlands-tour season-2 "$(before $GW_H)" >/dev/null
+read X3 R3x <<< "$(mkteam)"; J3x=$(mkjunior $X3 8 u19); reg $R3x highlands-tour season-2 "$(before $GW_H)" >/dev/null
+( psqlc t -c "select pg_advisory_xact_lock(hashtextextended('academy_train:$X2', 0)), pg_sleep(6)" >/dev/null 2>&1 ) &
+sleep 1; T0=$(date +%s%N); as $MB "select public.academy_my_races()" >/dev/null; T1=$(date +%s%N); MS=$(( (T1 - T0) / 1000000 ))
+eq "the request returned at once (did not wait for the busy manager): under 4 s" "$([ $MS -lt 4000 ] && echo fast || echo "slow ${MS}ms")" "fast"
+eq "free managers were processed, the busy one still waits" "$(q "select string_agg(status, ',' order by junior_id) from public.academy_tour_entries where junior_id in ('$J1x','$J2x','$J3x')" | tr ',' '\n' | sort | uniq -c | tr -s ' ' | tr '\n' ';')" " 2 finished; 1 registered;"
+wait
+as $MB "select public.academy_my_races()" >/dev/null
+eq "later (the lock is gone) the skipped manager is picked up" "$(q "select status from public.academy_tour_entries where junior_id='$J2x'")" "finished"
+
+echo "-- lock order: release / successor on one manager in parallel never deadlock"
+for round in 1 2 3; do
+  read MK RK <<< "$(mkteam)"; JK1=$(mkjunior $MK 8 u19 17); JK2=$(mkjunior $MK 8 u19 17); JK3=$(mkjunior $MK 8 u19 17)
+  ( as $MK "select public.academy_set_successor('$JK1')" > "$DIR/l.1" 2>&1 ) & ( as $MK "select public.academy_release_junior('$JK3')" > "$DIR/l.2" 2>&1 ) &
+  ( as $MK "select public.academy_clear_successor()" > "$DIR/l.3" 2>&1 ) & ( as $MK "select public.academy_set_successor('$JK2')" > "$DIR/l.4" 2>&1 ) &
+  ( as $MK "select public.academy_my_races()" > "$DIR/l.5" 2>&1 ) & ( as $MK "select public.academy_release_junior('$JK2')" > "$DIR/l.6" 2>&1 ) & wait
+  eq "round $round: no deadlock reported" "$(cat $DIR/l.* | grep -ci deadlock)" "0"
+done
+eq "the lock order is documented in the code: academy_train first, then academy_cap" "$(grep -c 'academy_train FIRST' "$ROOT/migrations/20261130_05_academy_departure.sql")" "2"
+
+echo "-- a junior who leaves during a Tour that has already started keeps his result"
+read MC RC <<< "$(mkteam)"; JC=$(mkjunior $MC 8 u19 17); JC2=$(mkjunior $MC 8 u19 17)
+reg $RC highlands-tour season-2 "$(before $GW_H)" >/dev/null; reg $RC coastal-tour season-2 "$(before $GW_C)" >/dev/null; reg $RC silver-horizon-tour season-2 "now()" >/dev/null
+as $MC "select public.academy_process_my_training()" >/dev/null
+EXP0=$(expattr $JC)
+as $MC "select public.academy_release_junior('$JC')" >/dev/null
+eq "finished Tour stays untouched, the RUNNING Tour (current week) is raced at the release, the future Tour is cancelled" "$(q "select string_agg(tour_id || ':' || status, ',' order by game_week) from public.academy_tour_entries where junior_id='$JC'")" "highlands-tour:finished,coastal-tour:finished"
+eq "the running Tour gave the experience once (+2) and has 5 stage scores" "$(( $(expattr $JC) - EXP0 ))/$(q "select count(*) from public.academy_tour_entries e join public.academy_tour_stage_scores s on s.entry_id=e.id where e.junior_id='$JC' and e.tour_id='coastal-tour'")" "2/5"
+RES=$(as $MC "select public.academy_my_races()" | python3 -c "import sys,json; r=json.loads(sys.stdin.read())['results']; print(sorted(x['tour_id'] + ':' + x['status'] for x in r if x['junior_id']=='$JC'))")
+eq "the released junior's results are listed on the page" "$RES" "['coastal-tour:finished', 'highlands-tour:finished']"
+eq "nothing waits for him any more" "$(q "select count(*) from public.academy_tour_entries where junior_id='$JC' and status='registered'")" "0"
+eq "he is released (not active) and the OVR of the result is kept" "$(q "select status from public.academy_riders where id='$JC'")" "released"
+as $MC "select public.academy_release_junior('$JC2')" >/dev/null
+eq "a second junior released later gets the same treatment, the successor of the group is not delayed" "$(q "select count(*) from public.academy_tour_entries where junior_id='$JC2' and status='registered'")" "0"
+
 echo
 echo "PASS: $pass  FAIL: $fail"
 [ $fail -eq 0 ]

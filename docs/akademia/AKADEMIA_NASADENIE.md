@@ -26,6 +26,10 @@ select count(*) from public.academy_countries;         -- 16
 select max(training_level), max(academy_level) from public.player_facilities;  -- max 15, akadémia 1
 ```
 
+**Rollback (poradie od najnovšieho):** `ROLLBACK_academy_founding` (06) → `_departure` (05) → `_junior_races` (04) → `_training` (03) → `_foundation` (02) → `ROLLBACK_facility_scale_15` (01) v `supabase/diagnostics/academy/`. Maže dáta akadémie – len po zálohe.
+**Kalendár V2:** migrácie ho NEaktivujú. Diagnostika ukáže, či je aktívny; aktivácia (`select public.activate_game_calendar_v2();`) je samostatné rozhodnutie pred zapnutím akadémie.
+**Najprv testovacie prostredie:** `AKADEMIA_TESTOVACIE_NASADENIE.md`.
+
 ## 2. Kód
 GitHub Desktop: rozbaľ ZIP do priečinka projektu (prepíše súbory), skontroluj zmeny, vlož commit z odpovede (Summary + Description), Commit, Push. Vercel nasadí sám.
 

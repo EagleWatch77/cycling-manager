@@ -9,6 +9,7 @@ drop function if exists public.academy_registration_snapshot();
 drop function if exists public.academy_registration_delete_guard();
 drop function if exists public.academy_junior_left_cancel_entries();
 drop function if exists public.academy_my_races();
+drop function if exists public.academy_finalize_group(text, text, text, integer);
 drop function if exists public.academy_finalize_group(text, text, text);
 drop function if exists public.academy_cancel_stale_entries(uuid);
 drop function if exists public.academy_process_all_due();

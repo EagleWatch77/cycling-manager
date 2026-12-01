@@ -127,11 +127,20 @@ drop trigger if exists academy_registration_delete_guard on public.tour_registra
 create trigger academy_registration_delete_guard before delete on public.tour_registrations for each row execute function public.academy_registration_delete_guard();
 revoke all on function public.academy_registration_delete_guard() from public, anon, authenticated;
 
--- a junior who leaves the academy (released, departed) no longer starts
+-- a junior who leaves the academy (released, departed): a Tour that has NOT started yet is cancelled (he no longer starts); a Tour that has ALREADY started
+-- (its game week is the current one or older) is raced NOW with what he has, so his result is kept and the group never waits for him. A result that
+-- already exists is never touched.
 create or replace function public.academy_junior_left_cancel_entries() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare e record; v_gw int := public.game_week_index(clock_timestamp()); v_max int := (public.academy_cfg('max_age') ->> new.kind)::int;
 begin
-  delete from public.academy_tour_entries where junior_id = new.id and status = 'registered';
+  for e in select id, game_week from public.academy_tour_entries where junior_id = new.id and status = 'registered' order by game_week loop
+    if e.game_week > v_gw then
+      delete from public.academy_tour_entries where id = e.id;
+    else
+      perform public.academy_after_training_week(new.id, e.game_week, public.academy_age(new.joined_age, new.joined_season, public.academy_week_start(e.game_week)) <= v_max);
+    end if;
+  end loop;
   return new;
 end;
 $$;
@@ -183,29 +192,37 @@ end;
 $$;
 revoke all on function public.academy_cancel_stale_entries(uuid) from public, anon, authenticated;
 
--- 3. bounded completion of a Tour: only the managers of the group that still wait, at most 'finalize_batch' of them, never in parallel for one group
-create or replace function public.academy_finalize_group(p_season text, p_tour text, p_kind text) returns int
+-- 3. bounded completion of a Tour: only the managers of the group that still wait, at most p_limit of them (the caller passes what is left of the budget of ONE
+-- request), never in parallel for one group. A manager whose training is being processed by someone else RIGHT NOW is skipped (try-lock), never waited for:
+-- two readers can therefore never wait for each other (no deadlock); the skipped manager is simply picked up by a later request.
+drop function if exists public.academy_finalize_group(text, text, text);
+create or replace function public.academy_finalize_group(p_season text, p_tour text, p_kind text, p_limit int default null) returns int
 language plpgsql volatile security definer set search_path = public as $$
-declare m uuid; n int := 0; v_gw int := public.game_week_index(clock_timestamp()); v_batch int := coalesce((public.academy_cfg('finalize_batch') ->> 'managers')::int, 20);
+declare m uuid; n int := 0; v_gw int := public.game_week_index(clock_timestamp());
+        v_limit int := least(coalesce(p_limit, 20), coalesce((public.academy_cfg('finalize_batch') ->> 'managers')::int, 20));
 begin
+  if v_limit <= 0 then return 0; end if;
   if not pg_try_advisory_xact_lock(hashtextextended('academy_finalize:' || p_season || ':' || p_tour || ':' || p_kind, 0)) then return 0; end if;
   for m in
     select j.manager_id from public.academy_tour_entries e join public.academy_riders j on j.id = e.junior_id
      where e.season_id = p_season and e.tour_id = p_tour and e.kind = p_kind and e.status = 'registered' and e.game_week < v_gw
-     group by j.manager_id order by j.manager_id limit v_batch
+     group by j.manager_id order by j.manager_id limit v_limit * 5          -- a bounded look-ahead: busy managers are skipped, not counted
   loop
+    exit when n >= v_limit;
+    if not pg_try_advisory_xact_lock(hashtextextended('academy_train:' || m::text, 0)) then continue; end if;
     perform public.academy_process_due(m); perform public.academy_cancel_stale_entries(m); n := n + 1;
   end loop;
   return n;
 end;
 $$;
-revoke all on function public.academy_finalize_group(text, text, text) from public, anon, authenticated;
+revoke all on function public.academy_finalize_group(text, text, text, int) from public, anon, authenticated;
 drop function if exists public.academy_process_all_due();       -- the unbounded version of the first draft
 
 -- the page: upcoming Tours (snapshot of the juniors that will start) and the results of the manager's own juniors
 create or replace function public.academy_my_races() returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 declare v_uid uuid := auth.uid(); v_now timestamptz := clock_timestamp(); v_up jsonb; v_res jsonb; v_gw int := public.game_week_index(clock_timestamp()); gr record;
+        v_budget int := coalesce((public.academy_cfg('finalize_batch') ->> 'managers')::int, 20);       -- the TOTAL of other managers processed by this ONE request, over all groups
 begin
   if v_uid is null then raise exception 'not_authenticated'; end if;
   if not public.academy_enabled() then return jsonb_build_object('enabled', false); end if;
@@ -213,8 +230,10 @@ begin
   perform public.academy_cancel_stale_entries(v_uid);
   for gr in select distinct e.season_id, e.tour_id, e.kind from public.academy_tour_entries e join public.academy_riders j on j.id = e.junior_id
             where j.manager_id = v_uid and e.status = 'finished'
-              and exists (select 1 from public.academy_tour_entries x where x.season_id = e.season_id and x.tour_id = e.tour_id and x.kind = e.kind and x.status = 'registered') loop
-    perform public.academy_finalize_group(gr.season_id, gr.tour_id, gr.kind);        -- a bounded batch of the others that still wait
+              and exists (select 1 from public.academy_tour_entries x where x.season_id = e.season_id and x.tour_id = e.tour_id and x.kind = e.kind and x.status = 'registered')
+            order by 1 desc, 2, 3 loop
+    exit when v_budget <= 0;
+    v_budget := v_budget - public.academy_finalize_group(gr.season_id, gr.tour_id, gr.kind, v_budget);   -- what is left of the budget, newest season first
   end loop;
   select coalesce(jsonb_agg(jsonb_build_object('tour_id', u.tour_id, 'week_number', u.game_week % 10 + 1, 'starts_at', public.academy_week_start(u.game_week), 'juniors', u.n) order by u.game_week), '[]'::jsonb) into v_up
     from (select e.tour_id, e.game_week, count(*) n from public.academy_tour_entries e join public.academy_riders j on j.id = e.junior_id
