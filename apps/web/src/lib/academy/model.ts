@@ -30,8 +30,8 @@ export const TACTICS_ATTRS = ['positioning', 'attackTiming', 'reaction', 'energy
 
 export type AcademyErrorCode =
   | 'academy_disabled' | 'academy_not_available_in_league' | 'academy_full' | 'offer_not_found' | 'offer_not_open' | 'offer_expired'
-  | 'junior_not_found' | 'not_authenticated' | 'unknown';
-const CODES: AcademyErrorCode[] = ['academy_disabled', 'academy_not_available_in_league', 'academy_full', 'offer_not_found', 'offer_not_open', 'offer_expired', 'junior_not_found', 'not_authenticated'];
+  | 'junior_not_found' | 'not_authenticated' | 'academy_not_founded' | 'academy_not_available' | 'unknown';
+const CODES: AcademyErrorCode[] = ['academy_disabled', 'academy_not_available_in_league', 'academy_not_founded', 'academy_not_available', 'academy_full', 'offer_not_found', 'offer_not_open', 'offer_expired', 'junior_not_found', 'not_authenticated'];
 /** Maps a Postgres error message to a stable code (the UI shows an i18n text per code, never the raw database message). */
 export function academyErrorCode(message: string | null | undefined): AcademyErrorCode {
   const m = message ?? '';
@@ -65,3 +65,16 @@ export interface AcademyDepartedJunior {
 export type AcademyDepartures =
   | { enabled: false }
   | { enabled: true; successor_id: string | null; juniors: AcademyJuniorDeparture[]; departed: AcademyDepartedJunior[] };
+
+/** The individual state of the manager (public.academy_my_state()): what the shell needs to show the switcher, the unlock window and the founding card. */
+export type AcademyTeam = 'main' | 'academy';
+export interface AcademyState {
+  enabled: boolean; kind: AcademyKind | null; founded: boolean;
+  /** the league has an academy and the manager has not founded it yet */
+  can_found: boolean;
+  /** can found AND has not pressed "Možno neskôr" yet: the one-time window */
+  prompt_pending: boolean;
+  /** the switcher is visible and the /academy pages open */
+  accessible: boolean; active_juniors: number; league_cap: number; last_team: AcademyTeam;
+}
+export const NO_ACADEMY_STATE: AcademyState = { enabled: false, kind: null, founded: false, can_found: false, prompt_pending: false, accessible: false, active_juniors: 0, league_cap: 3, last_team: 'main' };

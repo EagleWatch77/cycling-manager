@@ -36,7 +36,7 @@ for m in $(ls "$ROOT"/migrations/*.sql | sort ); do
   psqlc t -f "$m" >/dev/null 2>"$DIR/m.err" || { echo "migration $(basename $m) failed: $(tail -2 $DIR/m.err)"; exit 1; }
 done
 mkplayer() { q "insert into auth.users default values returning id" | head -1; }
-mkmgr() { local P; P=$(mkplayer); q "update public.profiles set league='$1' where id='$P'" >/dev/null; echo $P; }
+mkmgr() { local P; P=$(mkplayer); q "update public.profiles set league='$1' where id='$P'" >/dev/null; q "insert into public.academy_manager_state (manager_id, founded_at) values ('$P', now()) on conflict (manager_id) do update set founded_at = now()" >/dev/null; echo $P; }
 as_err() { as "$1" "$2" 2>&1 | grep -io "$3" | head -1; }
 
 echo "== 1. flag OFF by default, secrecy of hidden tables, no direct writes"

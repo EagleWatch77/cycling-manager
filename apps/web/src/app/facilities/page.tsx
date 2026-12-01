@@ -2,6 +2,9 @@ import { getServerDictionary } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/auth';
 import { getMyFacilities, getFacilityCaps, getMyLeague, getEffectiveFacilities, getUpgradesEnabled } from '@/lib/facilities/repository';
 import { academyTrainingBonus } from '@/lib/academy/config';
+import { loadAcademyState } from '@/lib/academy/repository';
+import { FoundAcademyButton } from '@/components/academy/TeamUi';
+import { SectionCard } from '@/components/ui/SectionCard';
 import {
   TECHNICAL_RISK_REDUCTION, TEAM_CENTER_RIDER_CAPACITY, TEAM_CENTER_STAFF_CAPACITY,
   upgradePrice, effectLevelOf, MAX_FACILITY_LEVEL, TEAM_CENTER_LEVEL_LEAD, type FacilityId, type FacilityLevel,
@@ -44,7 +47,7 @@ function pct(v: number): number {
  */
 export default async function FacilitiesPage() {
   const { t, locale } = await getServerDictionary();
-  const [facilities, league, admin, upgradesEnabled] = await Promise.all([getMyFacilities(), getMyLeague(), isAdmin(), getUpgradesEnabled()]);
+  const [facilities, league, admin, upgradesEnabled, academy] = await Promise.all([getMyFacilities(), getMyLeague(), isAdmin(), getUpgradesEnabled(), loadAcademyState()]);
   const caps = await getFacilityCaps(league, facilities);
   const effective = getEffectiveFacilities(facilities, caps);
 
@@ -120,7 +123,10 @@ export default async function FacilitiesPage() {
   // Upgrades are blocked for every manager until the economy exists (owner O-A5; admin users are exempt, the database checks it again).
   const upgradesLocked = !upgradesEnabled && !admin;
 
-  const cards: FacilityCardProps[] = FACILITY_ORDER.map((id) => {
+  // The academy building: only for a manager who FOUNDED the academy and whose league has one (or who still has juniors after a relegation).
+  // Rookie and not-founded managers see no academy card; a manager that can found it sees the founding card instead (voluntary, free of conditions).
+  const showAcademyCard = academy.enabled && academy.founded && (academy.kind !== null || academy.active_juniors > 0);
+  const cards: FacilityCardProps[] = FACILITY_ORDER.filter((id) => id !== 'academy' || showAcademyCard).map((id) => {
     const storedLevel = facilities[id];
     const effectiveLevel = effective[id];
     const cap = caps[id];
@@ -184,6 +190,14 @@ export default async function FacilitiesPage() {
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {cards.map((card) => <FacilityCard key={card.id} {...card} />)}
+          {academy.enabled && academy.can_found && academy.kind && (
+            <SectionCard icon="sprout" tone="tint" title={t('facilities.academy')}>
+              <div className="min-w-0 space-y-3 p-3.5">
+                <p className="text-xs text-navy-soft">{t('facilities.academyFoundText', { kind: academy.kind.toUpperCase() })}</p>
+                <FoundAcademyButton label={t('team.found', { kind: academy.kind.toUpperCase() })} working={t('academy.working')} error={t('team.foundError')} />
+              </div>
+            </SectionCard>
+          )}
         </div>
       </div>
     </AppShell>

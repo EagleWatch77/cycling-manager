@@ -92,6 +92,13 @@ res(area, chk, status, detail, ord) as (
   union all select 'preteky', 'existujúce registrácie na Tour (pred migráciou 04 nemajú snímku juniorov; juniori ešte neexistujú)', 'INFO', coalesce((select n::text from cnt where tbl = 'tour_registrations'), '?'), 115
   union all select 'preteky', 'manažéri s viacerými jazdcami (snímka platí pre registráciu ktoréhokoľvek jazdca manažéra)', 'INFO',
     case when to_regclass('public.riders') is null then '?' else (xpath('/row/c/text()', query_to_xml('select count(*) c from (select player_id from public.riders group by 1 having count(*) > 1) x', false, true, '')))[1]::text end, 116
+  union all select 'stav', 'migrácia 06 (založenie akadémie, prepínač tímov)', 'INFO', case when to_regclass('public.academy_manager_state') is null then 'ešte nespustená' else 'UŽ SPUSTENÁ' end, 57
+  union all select 'stav', 'brána "akadémia založená" (migrácia 02/06)', 'INFO',
+    case when to_regprocedure('public.academy_require_founded(uuid)') is null then 'neexistuje (vznikne v migrácii 02)'
+         when position('academy_not_founded' in pg_get_functiondef(to_regprocedure('public.academy_require_founded(uuid)'))) > 0 then 'skutočná kontrola (migrácia 06)' else 'prázdny zástupca (migrácia 02)' end, 58
+  union all select 'dáta', 'manažéri s existujúcimi dátami akadémie (migrácia 06 ich zapíše ako ZALOŽENÉ)', 'INFO',
+    case when to_regclass('public.academy_riders') is null then 'tabuľky akadémie ešte neexistujú (0)' else
+      (xpath('/row/c/text()', query_to_xml('select count(*) c from (select manager_id from public.academy_riders union select manager_id from public.academy_offers) x', false, true, '')))[1]::text end, 93
   union all select 'stav', 'hook process_manager_events_before_change', 'INFO',
     case when to_regprocedure('public.process_manager_events_before_change(uuid)') is null then 'neexistuje (vznikne v migrácii 01)'
          when position('academy_process_due' in pg_get_functiondef(to_regprocedure('public.process_manager_events_before_change(uuid)'))) > 0 then 'skutočný hook (migrácia 03)' else 'prázdny zástupca (migrácia 01)' end, 54

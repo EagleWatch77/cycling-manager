@@ -1163,6 +1163,22 @@ revoke all on function public.academy_kind_for_league(text), public.academy_effe
 
 -- 7. client RPCs (security definer; identity only from auth.uid()) -------------------------------------------------------------------
 -- weekly offer: idempotent, one per manager and week. Called when the academy page opens; a repeated call returns the same offer.
+-- the individual "academy founded" state of a manager (stage 7 of the owner brief 2026-12-01): created here ONLY as an empty placeholder (everybody passes);
+-- migration 06 replaces it with the real check. Re-running this file never overwrites the real one.
+do $stub06$ begin
+  if to_regprocedure('public.academy_require_founded(uuid)') is null then
+    execute $f$
+      create function public.academy_require_founded(p_manager uuid)
+      returns void language plpgsql security definer set search_path = public as $b$
+      begin
+        return;
+      end;
+      $b$
+    $f$;
+    revoke all on function public.academy_require_founded(uuid) from public, anon, authenticated;
+  end if;
+end $stub06$;
+
 create or replace function public.academy_claim_weekly_offer() returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 declare
@@ -1173,6 +1189,7 @@ begin
   select league into v_league from public.profiles where id = v_uid;
   v_kind := public.academy_kind_for_league(v_league);
   if v_kind is null then raise exception 'academy_not_available_in_league'; end if;
+  perform public.academy_require_founded(v_uid);                                     -- no candidates until the manager has founded the academy
   v_key := public.sponsor_week_key(v_now);
   perform pg_advisory_xact_lock(hashtextextended('academy_offer:' || v_uid::text, 0));
   update public.academy_offers set status = 'expired', decided_at = v_now where manager_id = v_uid and status = 'open' and valid_until <= v_now;
@@ -1204,6 +1221,7 @@ begin
   if o.valid_until <= v_now then update public.academy_offers set status = 'expired', decided_at = v_now where id = o.id; raise exception 'offer_expired'; end if;
   select public.academy_kind_for_league(league) into v_kind from public.profiles where id = v_uid;
   if v_kind is distinct from o.kind then raise exception 'academy_not_available_in_league'; end if;
+  perform public.academy_require_founded(v_uid);
   select count(*) into v_active from public.academy_riders where manager_id = v_uid and status = 'active';
   if v_active >= (public.academy_cfg('capacity'))::int then raise exception 'academy_full'; end if;
   select payload into v_h from public.academy_offer_hidden where offer_id = o.id;

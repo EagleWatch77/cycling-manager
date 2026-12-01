@@ -22,6 +22,9 @@ import { TourPreviewCard, type CurrentTourView } from '@/components/TourPreviewC
 import { RiderSummaryCard } from '@/components/RiderSummaryCard';
 import { BikeCard, type BikeOverviewItem } from '@/components/BikeCard';
 import { getCalendarState } from '@/lib/calendar/calendarVersion';
+import { loadAcademyState } from '@/lib/academy/repository';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 
 /**
  * Home dashboard (layout per the Cycling Dynasty reference, our own content).
@@ -42,6 +45,16 @@ import { getCalendarState } from '@/lib/calendar/calendarVersion';
  * per-player data. Everything about timing comes from the real season calendar.
  */
 export default async function DashboardPage() {
+  // Last selected team: a FRESH entry (after login, a bookmark, another site) opens the academy when that was the team last used and it is still
+  // accessible. Moving inside the app (the switcher, a menu link) carries a same-site referer and is never redirected.
+  const academyState = await loadAcademyState();
+  if (academyState.accessible && academyState.last_team === 'academy') {
+    const h = await headers();
+    const ref = h.get('referer');
+    let inside = false;
+    try { inside = !!ref && new URL(ref).host === h.get('host'); } catch { inside = false; }
+    if (!inside) redirect('/academy');
+  }
   const { t, locale } = await getServerDictionary();
   const rider = await ensureStarterRider();
   // Real league + sub-league (league_memberships). Every new account starts

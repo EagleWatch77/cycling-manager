@@ -14,7 +14,11 @@ let pass = 0, fail = 0;
 const check = (n: string, c: boolean, d = '') => { if (c) { pass++; console.log('  PASS ', n); } else { fail++; console.log('  FAIL ', n, d); } };
 const t = ((k: string, v?: Record<string, string | number>) => ((sk as Record<string, string>)[k] ?? k).replace(/\{(\w+)\}/g, (_: string, n: string) => String(v?.[n] ?? ''))) as never;
 const now = new Date('2026-11-30T12:00:00Z');
-const render = (data: Parameters<typeof AcademyView>[0]['data'], demo = false, races?: Parameters<typeof AcademyView>[0]['races'], departures?: Parameters<typeof AcademyView>[0]['departures']) => renderToStaticMarkup(<AcademyView data={data} races={races} departures={departures} t={t} locale="sk" now={now} demo={demo} />);
+type Props = Parameters<typeof AcademyView>[0];
+const PAGES = ['home', 'talents', 'juniors', 'races', 'calendar'] as const;
+const renderPage = (page: Props['page'], data: Props['data'], demo = false, races?: Props['races'], departures?: Props['departures']) => renderToStaticMarkup(<AcademyView data={data} page={page} leagueCap={9} races={races} departures={departures} t={t} locale="sk" now={now} demo={demo} />);
+/** all five pages together = what the old single page showed (the content checks below do not depend on which page holds it) */
+const render = (data: Props['data'], demo = false, races?: Props['races'], departures?: Props['departures']) => PAGES.map((p) => renderPage(p, data, demo, races, departures)).join('\n');
 const count = (html: string, s: string) => html.split(s).length - 1;
 
 // states
@@ -35,7 +39,7 @@ check('flag OFF: "not open yet", nothing else', (() => { const h = render({ enab
 // demo 1: one fresh junior (nothing revealed), one at day 150 (performance + technique/tactics)
 {
   const d = demoAcademy(now, 1); const h = render(d, true);
-  check('summary: type, level built/effective, bonus, occupancy 2/3', h.includes('>U19<') && h.includes('9/15 (účinná 9)') && h.includes('+14 %') && h.includes('2/3'));
+  check('summary: type, level built/effective, bonus, occupancy 2/3', h.includes('>U19<') && h.includes('Postavená úroveň') && h.includes('Max. úroveň ligy') && h.includes('+14 %') && h.includes('2/3'));
   check('candidate card shows name, age, OVR and the hidden-abilities note', h.includes('Tomáš Varga') && h.includes('Skutočné schopnosti kandidáta'));
   check('two junior cards', h.includes('Matej Hronec') && h.includes('Luca Moretti'));
   check('day counters (day 13 and day 151)', h.includes('Deň 13 v akadémii') && h.includes('Deň 151 v akadémii'));
@@ -62,9 +66,9 @@ check('flag OFF: "not open yet", nothing else', (() => { const h = render({ enab
   check('races section: upcoming Tour with the number of starting juniors and two results', h.includes('Juniorské preteky') && h.includes('Coastal Tour') && h.includes('Danube Tour') && h.includes('Highlands Tour'), h.slice(0, 0));
   check('final result shows the overall place, status and +2 experience', h.includes('2. miesto z 5') && h.includes('Dokončil') && h.includes('+2 skúseností'));
   check('final result shows the stage places with the stage profile', h.includes('E1') && h.includes('rovinatá') && h.includes('horská') && h.includes('kopcovitá'));
-  check('a Tour that still waits for other starters shows NO place, only the explanation', h.includes('Čakáme na ostatných účastníkov Tour (3)') && count(h, 'miesto z') === 1, String(count(h, 'miesto z')));
+  check('a Tour that still waits for other starters shows NO place, only the explanation', h.includes('Čakáme na ostatných účastníkov Tour (3)') && count(h, 'miesto z') === 2, String(count(h, 'miesto z')));   // the final Tour: once on the home page (latest results), once on the Preteky page
   check('rule text says: real juniors only, no computer-controlled riders', h.includes('žiadni počítačoví jazdci'));
-  check('no races section without juniors, or when the races are unavailable', !render({ ...(d as Extract<typeof d, { enabled: true }>), juniors: [], occupied: 0 }, true, demoRaces(now)).includes('Juniorské preteky') && !render(d, true, { enabled: false }).includes('Juniorské preteky'));
+  check('home: no latest results without juniors, no races section when the races are unavailable', !renderPage('home', { ...(d as Extract<typeof d, { enabled: true }>), juniors: [], occupied: 0 }, true, demoRaces(now)).includes('Posledné výsledky') && !render(d, true, { enabled: false }).includes('Juniorské preteky'));
   check('empty results: explanation instead of an empty list', render(d, true, { enabled: true, upcoming: [], results: [] }).includes('Zatiaľ žiadne výsledky'));
   check('no hidden values in the results markup', !/potential|trainab|professional|aptitude/i.test(h.slice(h.indexOf('Juniorské preteky'))));
 }

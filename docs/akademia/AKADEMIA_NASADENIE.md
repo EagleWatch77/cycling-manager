@@ -14,7 +14,8 @@ Migrácia 01 zmení úrovne zázemia na stupnicu 1–15 a nový kód to očakáv
 3. To isté so `20261130_03_academy_training.sql`.
 4. To isté so `20261130_04_academy_junior_races.sql`.
 5. To isté so `20261130_05_academy_departure.sql`.
-6. Hneď potom nasaď kód (bod 2).
+6. To isté so `20261201_06_academy_founding.sql` (stav „akadémia založená“; existujúce dáta akadémie zapíše ako založené).
+7. Hneď potom nasaď kód (bod 2).
 Súbory spúšťaj vždy v tomto poradí. Ak niektorý starší spustíš znova, spusti potom znova aj všetky novšie (nahrádzajú niektoré funkcie).
 Každý súbor je v jednej transakcii: pri chybe sa nič nezmení. Súbory sú opakovateľné.
 
@@ -30,7 +31,7 @@ GitHub Desktop: rozbaľ ZIP do priečinka projektu (prepíše súbory), skontrol
 
 ## 3. Po nasadení (vypínač zostáva VYP)
 - Zázemie ukáže stupnicu /15 a kartu Akadémia; vylepšovanie je zamknuté (nová ekonomika neexistuje).
-- Menu „Akadémia“ sa nezobrazí.
+- Prepínač tímov, okno „Odomkol si akadémiu“ a stránky akadémie sa nezobrazia (vypínač je VYP); hlavné menu je nezmenené.
 
 ## 4. Zapnutie na test (až keď sa rozhodneš)
 ```sql

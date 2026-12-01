@@ -18,13 +18,21 @@ function junior(now: Date, o: { id: string; first: string; sur: string; iso: str
   };
 }
 
-export function demoAcademy(now: Date, variant: 1 | 2 | 3 = 1): AcademyOverview {
+export function demoAcademy(now: Date, variant: 1 | 2 | 3 | 4 = 1): AcademyOverview {
   const juniors = [
     junior(now, { id: 'demo-1', first: 'Matej', sur: 'Hronec', iso: 'SK', country: 'Slovakia', age: 17, ovr: 47, days: 12, stage: 0, hist: [45, 46, 47] }),
     junior(now, { id: 'demo-2', first: 'Luca', sur: 'Moretti', iso: 'IT', country: 'Italy', age: 18, ovr: 58, days: 150, stage: 2, hist: [52, 53, 54, 55, 55, 56, 57, 57, 58, 58, 58, 58] }),
     ...(variant >= 2 ? [junior(now, { id: 'demo-3', first: 'Jonas', sur: 'Keller', iso: 'DE', country: 'Germany', age: 19, ovr: 66, days: 230, stage: 3, hist: [56, 58, 60, 62, 63, 64, 65, 66, 66, 66] })] : []),
   ];
   const nextSunday = new Date(now.getTime() + 3 * day);
+  if (variant === 4) {   // Amateur: U23 academy of level 5 (league cap 6)
+    const u23 = juniors.slice(0, 2).map((j, i) => ({ ...j, kind: 'u23' as const, age: 20 + i, ovr: j.ovr + 6 }));
+    return {
+      enabled: true, kind: 'u23', available: true, built_level: 5, effective_level: 5, training_bonus_pct: 9, capacity: 3, occupied: u23.length, next_offer_at: nextSunday.toISOString(),
+      offer: { id: 'demo-offer', kind: 'u23', first_name: 'Marek', surname: 'Hudák', country_iso2: 'SK', country_name: 'Slovakia', age: 21, ovr: 55, status: 'open', created_at: now.toISOString(), valid_until: nextSunday.toISOString() },
+      juniors: u23,
+    };
+  }
   if (variant === 3) {   // relegated to Rookie: the academy is closed, the existing juniors stay
     return { enabled: true, kind: null, available: false, built_level: 9, effective_level: 3, training_bonus_pct: 4, capacity: 3, occupied: juniors.length, next_offer_at: nextSunday.toISOString(), offer: null, juniors };
   }
@@ -64,3 +72,14 @@ export function demoDepartures(now: Date, variant: 1 | 2 | 3 = 1): AcademyDepart
     departed: [{ junior_id: 'demo-x', first_name: 'Adam', last_name: 'Kováč', country_iso2: 'SK', country_name: 'Slovakia', kind: 'u19', age: 20, ovr: 61, left_at: new Date(now.getTime() - 20 * 86_400_000).toISOString(), reason: 'age', market_state: 'awaiting_market' }],
   };
 }
+
+/** Development-only scenes of the manager's academy state (cookie `dev_academy_scene`, never read in production): for the design check without a database. */
+const base = { enabled: true, founded: false, can_found: false, prompt_pending: false, accessible: false, active_juniors: 0, league_cap: 3, last_team: 'main' as const };
+export const DEV_ACADEMY_SCENES: Record<string, import('./model').AcademyState> = {
+  rookie: { ...base, kind: null },
+  prompt: { ...base, kind: 'u23', can_found: true, prompt_pending: true, league_cap: 6 },
+  later: { ...base, kind: 'u23', can_found: true, league_cap: 6 },
+  amateur: { ...base, kind: 'u23', founded: true, accessible: true, league_cap: 6 },
+  continental: { ...base, kind: 'u19', founded: true, accessible: true, league_cap: 9 },
+  relegated: { ...base, kind: null, founded: true, accessible: true, active_juniors: 2, league_cap: 3 },
+};

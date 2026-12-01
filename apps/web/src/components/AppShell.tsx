@@ -6,11 +6,12 @@ import { dateRange, fullDate } from '@/lib/format';
 import { getSeasonSchedule } from '@/data/tourSchedule';
 import { getMySeasonRegistrations } from '@/lib/races/registration';
 import { getMyLeague } from '@/lib/facilities/repository';
-import { getAcademyEnabled } from '@/lib/academy/repository';
+import { loadAcademyState } from '@/lib/academy/repository';
+import { TeamSwitcher, AcademyUnlockDialog } from './academy/TeamUi';
 import { getMyManagerName } from '@/lib/profile/manager';
 import { ensureMyDivision } from '@/lib/league/repository';
 import { divisionCode } from '@/lib/league/divisions';
-import { PRIMARY_NAV, SECONDARY_NAV, SETTINGS_NAV } from '@/lib/navigation';
+import { ACADEMY_NAV_GROUP, ACADEMY_NAV_RACES, PRIMARY_NAV, SECONDARY_NAV, SETTINGS_NAV } from '@/lib/navigation';
 import { ensureGameStateProcessed } from '@/lib/gameState';
 import { SidebarNavigation } from './SidebarNavigation';
 import { MobileNavDrawer } from './MobileNavDrawer';
@@ -37,13 +38,15 @@ import { getCalendarState } from '@/lib/calendar/calendarVersion';
  * and no gap for one: the conditional simply doesn't mount it.
  */
 export async function AppShell({
-  activeId, children, locale, banner = true,
+  activeId, children, locale, banner = true, team = 'main',
 }: {
   activeId: string;
   children: ReactNode;
   locale?: Locale;
   /** Decorative panoramic banner above the page. Pages with their own compact header (Rebríčky) pass false. */
   banner?: boolean;
+  /** Which team's menu is shown. Academy pages pass 'academy'; the server checks the right to open them on the page itself. */
+  team?: 'main' | 'academy';
 }) {
   const active = locale ?? (await getLocale());
   const t = getDictionary(active);
@@ -60,11 +63,11 @@ export async function AppShell({
   const scheduled = getSeasonSchedule(season, cal.version);
   // League + sub-league are real (league_memberships). If the sub-league
   // tables are not deployed yet this falls back to the plain league.
-  const [registrations, managerName, division, academyOn] = await Promise.all([
+  const [registrations, managerName, division, academy] = await Promise.all([
     getMySeasonRegistrations(scheduled.map((v) => v.tour.id)),
     getMyManagerName(),
     ensureMyDivision(),
-    getAcademyEnabled(),
+    loadAcademyState(),
   ]);
   const league = division?.league ?? (await getMyLeague());
   const leagueLabel = division ? `${t(`league.${division.league}`)} ${divisionCode(division.number)}` : t(`league.${league}`);
@@ -72,14 +75,17 @@ export async function AppShell({
   const next = scheduled
     .filter((v) => mine.has(v.tour.id) && v.weekEnd.getTime() >= season.now.getTime())
     .sort((a, b) => a.weekStart.getTime() - b.weekStart.getTime())[0];
-  const navItem = [...PRIMARY_NAV, ...SECONDARY_NAV, SETTINGS_NAV].find((n) => n.id === activeId);
+  const navItem = [...PRIMARY_NAV, ...SECONDARY_NAV, ...ACADEMY_NAV_RACES, ...ACADEMY_NAV_GROUP, SETTINGS_NAV].find((n) => n.id === activeId);
+  // team switch: visible only while the academy is accessible (server decision); the dialog only while the manager can found it and has not postponed it
+  const showSwitcher = academy.accessible;
+  const academyLabel = academy.kind ? t('team.academyKind', { kind: academy.kind.toUpperCase() }) : t('team.academy');
   const pageTitle = navItem ? t(navItem.labelKey) : t('app.name');
   return (
     <div className="flex min-h-screen">
       <SidebarNavigation
         t={t}
         league={league}
-        hiddenIds={academyOn ? [] : ['academy']}
+        team={team}
         activeId={activeId}
         seasonLabel={`${t('races.season')} ${season.seasonNumber}`}
         weekLabel={`${t('races.week')} ${season.currentWeek} / ${season.totalWeeks}`}
@@ -90,7 +96,7 @@ export async function AppShell({
         <SidebarNavigation variant="drawer"
           t={t}
           league={league}
-          hiddenIds={academyOn ? [] : ['academy']}
+          team={team}
           activeId={activeId}
           seasonLabel={`${t('races.season')} ${season.seasonNumber}`}
           weekLabel={`${t('races.week')} ${season.currentWeek} / ${season.totalWeeks}`}
@@ -108,11 +114,20 @@ export async function AppShell({
           managerName={managerName}
           leagueLabel={leagueLabel}
         />
+        {showSwitcher && (
+          <div className="border-b border-line bg-card px-3 py-1.5 sm:px-4">
+            <TeamSwitcher current={team} mainLabel={t('team.main')} academyLabel={academyLabel} ariaLabel={t('team.switcherLabel')} />
+          </div>
+        )}
         <main className="flex-1 overflow-x-hidden p-4">
           {!cal.healthy && <p role="alert" className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-sm font-medium text-warn">{t('calendar.mismatch')}</p>}
           {activeId !== 'home' && banner && <PageHeroBanner />}
           {children}
         </main>
+        {academy.prompt_pending && academy.kind && team === 'main' && (
+          <AcademyUnlockDialog title={t('team.unlockTitle')} text={t('team.unlockText', { kind: academy.kind.toUpperCase() })} note={t('team.unlockNote')}
+            labels={{ found: t('team.found', { kind: academy.kind.toUpperCase() }), later: t('team.later'), working: t('academy.working'), error: t('team.foundError') }} />
+        )}
       </div>
     </div>
   );

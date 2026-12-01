@@ -75,6 +75,42 @@ Schválené a nezmenené: len skutoční juniori (žiadni počítační jazdci),
 ## Potvrdené predpoklady (2026-12-01)
 Prvý tréning po celom hernom týždni; Vývoj po 210 dňoch = odhad potenciálu + 3-stupňový odhad trénovateľnosti; skúsenosti viditeľné po 140 dňoch; prepustenie bez poplatku; dočasný koeficient trénera 1,00.
 
+## Prepínač tímov a dobrovoľné založenie akadémie (zadanie z 2026-12-01, vetva `feature/prepinac-timov`; migrácia `20261201_06_academy_founding.sql`)
+
+Použitá je existujúca akadémia (žiadny druhý systém): rovnaké tabuľky, funkcie, komponenty a štýl. Mení sa len navigácia, stav „akadémia založená“ a rozdelenie stránky akadémie na päť stránok.
+
+**Databáza (migrácia 06)**
+- Tabuľka `academy_manager_state` (RLS, bez prístupu klienta): `founded_at`, `prompt_dismissed_at`, `last_team`. Globálny vypínač `academy_settings.enabled` ostáva samostatne.
+- `academy_found()` – dobrovoľné, atomické (advisory zámok) a opakovateľné; liga sa kontroluje na serveri (Amateur = U23, Continental / Pro / Elite = U19, Rookie nič); bez ceny a bez transakcie; úroveň sa nemení (ostáva 1).
+- `academy_dismiss_prompt()` („Možno neskôr“), `academy_set_team()` (server odmietne `academy`, kým nie je prístupná), `academy_my_state()` (všetko pre obal stránky jedným volaním), `academy_is_founded()`, `academy_is_accessible()`.
+- Kandidáti a prijatie (`academy_claim_weekly_offer`, `academy_accept_offer`) vyžadujú založenú akadémiu (`academy_not_founded`). Bránu zavádza migrácia 02 ako prázdny zástupca (aby sa nepísala dvakrát), migrácia 06 ju nahradí skutočnou kontrolou; opakované spustenie 02 skutočnú kontrolu neprepíše (testované).
+- **Existujúce dáta sa zachovajú:** manažér, ktorý už má juniorov, ponuky alebo postavenú akadémiu nad úroveň 1, sa zapíše ako ZALOŽENÝ. Opakované spustenie migrácie to zopakuje bez škody. Rollback: `supabase/diagnostics/academy/ROLLBACK_academy_founding.sql` (juniori, ponuky a úrovne sa nedotknú).
+
+**Pravidlá viditeľnosti (server rozhoduje, menu nie je bezpečnosť)**
+- Prepínač a stránky `/academy*` sú prístupné, keď: vypínač ZAP, akadémia založená a (liga má akadémiu ALEBO manažér má ešte aktívnych juniorov). Priama adresa bez práva presmeruje na hlavný tím; databázové funkcie odmietnu aj priame volanie.
+- Okno „Odomkol si mládežnícku akadémiu!“ sa ukáže, kým manažér môže akadémiu založiť a nestlačil „Možno neskôr“; typ (U23 / U19) určuje aktuálna liga. Neskôr sa zakladá kartou v Zázemí hlavného tímu (pri hodnote `can_found`).
+- Zostup do Rookie: kandidáti sa zastavia, juniori ostanú dostupní, prepínač ostane, kým je aspoň jeden aktívny junior; po odchode posledného zmizne. Postavená úroveň ostáva; po novom postupe sa nezakladá znova (jedna akadémia, nikdy dve).
+- Amateur ⇄ Continental: nový kandidát aj prepínač podľa novej kategórie; existujúci juniori si nechajú kategóriu, úroveň aj kapacitu 3.
+
+**Web**
+- Hlavné menu je nezmenené a NEOBSAHUJE „Mládežnícka akadémia“. Menu akadémie (rovnaký štýl): PRETEKY – Domov, Juniori, Preteky, Kalendár; AKADÉMIA – Nové talenty. Rebríčky a Absolventi sa NEZOBRAZUJÚ (bez funkcie, žiadne mŕtve odkazy). Žiadne Financie, Personál, Sponzori, Skauting, Trh ani Zázemie.
+- Prepínač `[Hlavný tím][Akadémia U23|U19]` pod hornou lištou na všetkých stránkach (desktop aj mobil), vybraný tím je vyplnený. Posledný vybraný tím sa pamätá na serveri; nový vstup do aplikácie (po prihlásení, záložka) otvorí akadémiu, ak bola naposledy vybraná a je stále dostupná. Pohyb v aplikácii nikdy nepresmerováva.
+- `/academy` (Domov): názov s U19 / U23, obsadenosť, prehľad juniorov, kandidát, ďalší kandidát, posledné výsledky, nadchádzajúce štarty, informačná karta úrovne (postavená, účinná, maximum ligy, bonus, kapacita) s tlačidlom „Prejsť do zázemia hlavného tímu“ (prepne na hlavný tím a otvorí Zázemie). V akadémii nie je žiadne tlačidlo na stavbu.
+- `/academy/juniors`, `/races`, `/calendar` (viazaný na kalendár hlavného tímu, bez ručnej registrácie, taktiky či simulácie naživo), `/talents` (prijať / odmietnuť, plná akadémia vyžaduje uvoľniť miesto).
+- Zázemie hlavného tímu: karta Akadémia sa ukáže len založenej akadémii (v lige s akadémiou alebo s ostávajúcimi juniormi); manažér, ktorý ju môže založiť, vidí kartu založenia. Karta Akadémia je súčasťou tejto nenasadenej práce, takže v produkcii sa nič nemení.
+- Nové texty: 32 kľúčov × 7 jazykov.
+
+**Testy a výsledky (lokálne, nič nenasadené)**
+- SQL: `academy_founding.test.sh` 57 PASS (scenáre 1–13 zo zadania + rollback / opätovné spustenie), staré testy po úprave pomocníka `mkmgr` (zakladá stav „založená“): foundation 102, training 42, races 62, departure 49 PASS.
+- TS: `TeamSwitch.test.tsx` 32 (menu, prepínač, okno, stránky, scény), `AcademyView.test.tsx` 39; celá sada 75 OK z 76 (starý `sponsors/catalog.test.ts` padá bez súvislosti s touto prácou); typecheck 0 chýb; `i18n:check` OK (7 jazykov × 1044 kľúčov); `next build` OK (s mockovanými písmami).
+- Scenáre zo zadania: 1 Rookie bez akadémie, 2 prvý postup, 3 odloženie, 4 neskoršie založenie, 5 opakované kliknutie (6 paralelných volaní → 1 založenie), 6–8 prepínanie a zmeny líg, 9–11 zostup / posledný junior / opätovný postup, 12 priama adresa a vypínač: SQL test; 13 zdieľané zázemie, 14 mobil, 15 funkcie hlavného tímu: TS test + screenshoty (hlavné menu nezmenené).
+
+**Predpoklady na potvrdenie**
+- Okno sa ukáže na ktorejkoľvek stránke hlavného tímu (nielen na Domove), kým nie je založené alebo odložené.
+- Pri vypnutom vypínači sa nezobrazí nič z novej funkcie (ani karta v Zázemí).
+- Presmerovanie podľa posledného tímu platí len pre vstup na `/dashboard` bez odkazujúcej stránky z aplikácie.
+- Tlačidlá okna a Zázemia po úspechu obnovia stránku.
+
 ## Čo nie je hotové / čo som nemohol overiť
 
 - Etapy 7–8 (trh, záverečné testovanie) – nezačaté. Povinný odchod čaká na trh v stave `departed`; ceny ani pokuty nie sú.
@@ -82,7 +118,7 @@ Prvý tréning po celom hernom týždni; Vývoj po 210 dňoch = odhad potenciál
 - Produkčný kalendár (V2?) je stále NEOVERENÝ; preteky ho čítajú z `tour_schedule`, takže pri starom kalendári (2, 5, 5, 7, 9) by štartovali v týchto týždňoch. Over pred zapnutím: `select public.game_calendar_info();`.
 - Financie (ceny, pokuty, mzdy) – nie sú, ako určené.
 - Reálna Supabase/Vercel prevádzka – nespustená; všetko bežalo na lokálnom Postgrese 16 a lokálnom Next serveri.
-- Screenshoty sú zo vzorových údajov (`?demo=1`, len vývojový build). Červený pruh „Termíny sa nedajú overiť“ na nich je preto, že lokálne nie je databáza.
+- Screenshoty sú zo vzorových údajov (`?demo=1|2|3|4` a cookie `dev_academy_scene`, len vývojový build; v produkcii sa nečítajú). Červený pruh „Termíny sa nedajú overiť“ na nich je preto, že lokálne nie je databáza.
 - `npm run web:build` v sandboxe padá na sťahovaní písma Manrope z Google Fonts (sieť); pri zmockovaných písmach build prešiel. Na Vercel to problém nie je.
 - Starý `sponsors/catalog.test.ts` padá aj bez mojich zmien (overené `git stash`); nesúvisí s akadémiou, neopravoval som ho.
 

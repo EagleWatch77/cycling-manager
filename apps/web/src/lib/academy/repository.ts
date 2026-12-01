@@ -1,6 +1,8 @@
 import 'server-only';
+import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
-import { academyErrorCode, type AcademyErrorCode, type AcademyOverview, type AcademyRaces, type AcademyDepartures } from './model';
+import { DEV_ACADEMY_SCENES } from './demo';
+import { academyErrorCode, NO_ACADEMY_STATE, type AcademyState, type AcademyTeam, type AcademyErrorCode, type AcademyOverview, type AcademyRaces, type AcademyDepartures } from './model';
 
 /**
  * Server-side access to the youth academy. EVERY rule lives in the database (security definer RPCs reading auth.uid()); this file only calls them.
@@ -15,6 +17,18 @@ export async function getAcademyEnabled(): Promise<boolean> {
   return !error && data === true;
 }
 
+/** Individual state of the manager in ONE call (flag + founded + league + juniors + last team). Any error = everything hidden: the main team always works. */
+export async function loadAcademyState(): Promise<AcademyState> {
+  if (process.env.NODE_ENV !== 'production') {       // design check without a database; the production build never reads this
+    const scene = (await cookies()).get('dev_academy_scene')?.value;
+    if (scene && DEV_ACADEMY_SCENES[scene]) return DEV_ACADEMY_SCENES[scene];
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('academy_my_state');
+  if (error || !data) { if (error) console.error(`[academy] state failed: code=${error.code} message=${error.message}`); return NO_ACADEMY_STATE; }
+  return { ...NO_ACADEMY_STATE, ...(data as Partial<AcademyState>) };
+}
+
 /** Overview for the page. While the academy is open for the manager the weekly offer is created first (idempotent, one per week). */
 export async function loadAcademy(): Promise<AcademyOverview> {
   const supabase = await createClient();
@@ -27,6 +41,7 @@ export async function loadAcademy(): Promise<AcademyOverview> {
   }
   const o = first.data as AcademyOverview;
   if (!o.enabled || !o.available) return o;
+  if (!(await loadAcademyState()).founded) return o;                       // candidates only after founding
   const claim = await supabase.rpc('academy_claim_weekly_offer');
   if (claim.error) { console.error(`[academy] claim failed: ${claim.error.message}`); return o; }
   const second = await supabase.rpc('academy_my_overview');
@@ -60,3 +75,6 @@ export const rejectOffer = (offerId: string) => call('academy_reject_offer', { p
 export const setSuccessor = (riderId: string) => call('academy_set_successor', { p_rider_id: riderId });
 export const clearSuccessor = () => call('academy_clear_successor', {});
 export const releaseJunior = (riderId: string) => call('academy_release_junior', { p_rider_id: riderId });
+export const foundAcademy = () => call('academy_found', {});
+export const dismissAcademyPrompt = () => call('academy_dismiss_prompt', {});
+export const setLastTeam = (team: AcademyTeam) => call('academy_set_team', { p_team: team });

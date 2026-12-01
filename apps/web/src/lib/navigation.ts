@@ -2,7 +2,8 @@ import type { LeagueId } from './leagues';
 
 export type NavItemId =
   | 'home' | 'rider' | 'races' | 'calendar' | 'rankings'
-  | 'team' | 'scouting' | 'transfers' | 'staff' | 'finance' | 'sponsors' | 'facilities' | 'academy' | 'settings';
+  | 'team' | 'scouting' | 'transfers' | 'staff' | 'finance' | 'sponsors' | 'facilities' | 'settings'
+  | 'academyHome' | 'academyJuniors' | 'academyRaces' | 'academyCalendar' | 'academyTalents';
 
 export interface NavItem {
   id: NavItemId;
@@ -43,8 +44,20 @@ export const SECONDARY_NAV: readonly NavItem[] = [
   // Sponzori: available in every league (Rookie has 1 main + 1 secondary slot); sits directly under Financie.
   { id: 'sponsors', href: '/sponsors', labelKey: 'nav.sponsors', icon: 'crown' },
   { id: 'facilities', href: '/facilities', labelKey: 'nav.facilities', icon: 'building', availableIn: TEAM_LEAGUES },
-  // Mládežnícka akadémia: shown only while the feature flag is ON (AppShell passes hiddenIds); reachable in every league so juniors stay accessible after a relegation to Rookie.
-  { id: 'academy', href: '/academy', labelKey: 'nav.academy', icon: 'sprout' },
+];
+
+/**
+ * Menu of the youth academy team (team switcher). Same visual style as the main menu; ONLY these items: no Financie, Personál, Sponzori, Skauting, Trh or Zázemie
+ * (shared systems are managed through the main team). Rebríčky and Absolventi are NOT listed: they have no function yet and a dead link must not be shown.
+ */
+export const ACADEMY_NAV_RACES: readonly NavItem[] = [
+  { id: 'academyHome', href: '/academy', labelKey: 'nav.home', icon: 'home' },
+  { id: 'academyJuniors', href: '/academy/juniors', labelKey: 'nav.academyJuniors', icon: 'rider' },
+  { id: 'academyRaces', href: '/academy/races', labelKey: 'nav.races', icon: 'flag' },
+  { id: 'academyCalendar', href: '/academy/calendar', labelKey: 'nav.calendar', icon: 'calendar' },
+];
+export const ACADEMY_NAV_GROUP: readonly NavItem[] = [
+  { id: 'academyTalents', href: '/academy/talents', labelKey: 'nav.academyTalents', icon: 'sprout' },
 ];
 
 export const SETTINGS_NAV: NavItem =

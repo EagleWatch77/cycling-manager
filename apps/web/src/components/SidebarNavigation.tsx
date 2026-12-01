@@ -1,6 +1,6 @@
 import type { T } from '@/i18n/config';
 import type { LeagueId } from '@/lib/leagues';
-import { PRIMARY_NAV, SECONDARY_NAV, SETTINGS_NAV, isAvailable, type NavItem } from '@/lib/navigation';
+import { ACADEMY_NAV_GROUP, ACADEMY_NAV_RACES, PRIMARY_NAV, SECONDARY_NAV, SETTINGS_NAV, isAvailable, type NavItem } from '@/lib/navigation';
 import { Logo } from './public/Logo';
 import { Icon } from './ui/Icon';
 
@@ -9,12 +9,12 @@ import { Icon } from './ui/Icon';
  * per-league availability from `isAvailable()`, so no league logic lives here.
  */
 export function SidebarNavigation({
-  t, league, activeId, seasonLabel, weekLabel, dateLabel, hiddenIds = [], variant = 'desktop',
+  t, league, activeId, seasonLabel, weekLabel, dateLabel, team = 'main', variant = 'desktop',
 }: {
   t: T;
   league: LeagueId;
-  /** Nav items to hide (feature flags that are OFF). */
-  hiddenIds?: readonly string[];
+  /** Which menu: the main team (default) or the youth academy (team switcher). */
+  team?: 'main' | 'academy';
   /** desktop = fixed rail from the md breakpoint up; drawer = full-width content of the mobile menu drawer. */
   variant?: 'desktop' | 'drawer';
   activeId: string;
@@ -31,8 +31,17 @@ export function SidebarNavigation({
 
       {/* Middle: navigation groups — the only part that scrolls if content ever outgrows the viewport. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <NavGroup t={t} label={t('nav.group.core')} items={PRIMARY_NAV} league={league} activeId={activeId} />
-        <NavGroup t={t} label={t('nav.group.later')} items={SECONDARY_NAV.filter((i) => !hiddenIds.includes(i.id))} league={league} activeId={activeId} />
+        {team === 'academy' ? (
+          <>
+            <NavGroup t={t} label={t('nav.group.core')} items={ACADEMY_NAV_RACES} league={league} activeId={activeId} />
+            <NavGroup t={t} label={t('nav.group.academy')} items={ACADEMY_NAV_GROUP} league={league} activeId={activeId} />
+          </>
+        ) : (
+          <>
+            <NavGroup t={t} label={t('nav.group.core')} items={PRIMARY_NAV} league={league} activeId={activeId} />
+            <NavGroup t={t} label={t('nav.group.later')} items={SECONDARY_NAV} league={league} activeId={activeId} />
+          </>
+        )}
       </div>
 
       {/* Bottom: settings + season info — fixed, always fully visible. */}

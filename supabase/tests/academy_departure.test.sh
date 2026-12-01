@@ -36,7 +36,7 @@ for m in $(ls "$ROOT"/migrations/*.sql | sort ); do
   psqlc t -f "$m" >/dev/null 2>"$DIR/m.err" || { echo "migration $(basename $m) failed: $(tail -2 $DIR/m.err)"; exit 1; }
 done
 mkplayer() { q "insert into auth.users default values returning id" | head -1; }
-mkmgr() { local P; P=$(mkplayer); q "update public.profiles set league='$1' where id='$P'" >/dev/null; q "insert into public.player_facilities (player_id, academy_level) values ('$P', $2) on conflict (player_id) do update set academy_level = $2" >/dev/null; echo $P; }
+mkmgr() { local P; P=$(mkplayer); q "update public.profiles set league='$1' where id='$P'" >/dev/null; q "insert into public.player_facilities (player_id, academy_level) values ('$P', $2) on conflict (player_id) do update set academy_level = $2" >/dev/null; q "insert into public.academy_manager_state (manager_id, founded_at) values ('$P', now()) on conflict (manager_id) do update set founded_at = now()" >/dev/null; echo $P; }
 q "update public.academy_settings set enabled = true" >/dev/null
 CUR=$(q "select public.game_week_index(now())")               # the current game week; weeks < CUR are complete
 echo "current game week = $CUR"

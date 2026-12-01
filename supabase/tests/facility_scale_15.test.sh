@@ -34,7 +34,7 @@ SQL
 psqlc postgres -c "create database t" >/dev/null; psqlc t -f "$DIR/stub.sql" >/dev/null || { echo "stub failed"; exit 1; }
 sed '/^-- >>>>>>>> /,$d' "$ROOT/schema.sql" > "$DIR/base.sql"
 psqlc t -f "$DIR/base.sql" >/dev/null 2>&1 || { echo "base schema failed"; exit 1; }
-for m in $(ls "$ROOT"/migrations/*.sql | sort | grep -v '/20261130_'); do
+for m in $(ls "$ROOT"/migrations/*.sql | sort | grep -v -e '/20261130_' -e '/20261201_'); do
   psqlc t -f "$m" >/dev/null 2>"$DIR/m.err" || { echo "migration $(basename $m) failed: $(tail -2 $DIR/m.err)"; exit 1; }
 done
 MIG="$ROOT/migrations/20261130_01_facility_scale_15.sql"
