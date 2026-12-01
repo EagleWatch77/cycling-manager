@@ -21,7 +21,7 @@ export interface CareerConfig {
   growth: GrowthVariant;
   potentialModel: 'existing' | 'experimental' | 'experimentalRel';
   mapping: HiddenMapping;
-  /** sensitivity: facilities at level 5 (Training Center + Recovery Center); Rookie itself is capped at level 1 */
+  /** sensitivity: facilities at level 15 = old level 5 (Training Center + Recovery Center) */
   facilities: boolean;
   decline: boolean;
   seasons: number;
@@ -142,7 +142,7 @@ export function runCareer(pop: readonly SimRider[], cfg: CareerConfig): CareerRe
     const trRaw = src.hidden.trainability, prRaw = src.hidden.professionalism, poRaw = src.hidden.potential;
     const tr = mapHidden(trRaw, cfg.mapping), pr = mapHidden(prRaw, cfg.mapping), po = mapHidden(poRaw, cfg.mapping);
     res.hiddenSnapshot.set([poRaw, trRaw, prRaw, R], ri * 4);
-    const recMult = cfg.facilities ? recoveryCenterMultiplier(5) : 1;
+    const recMult = cfg.facilities ? recoveryCenterMultiplier(15) : 1;
     const regen = { energy: 0, fatigue: 0 };
     { const r = regenFor(R); regen.energy = r.energy; regen.fatigue = r.fatigue; }
     const regE = Math.round(regen.energy * recMult), regF = Math.round(regen.fatigue * recMult);
@@ -181,7 +181,7 @@ export function runCareer(pop: readonly SimRider[], cfg: CareerConfig): CareerRe
     };
 
     const perfWeekRaw = (focus: number, intensity: 'light' | 'normal' | 'hard', att: Float64Array, ageNow: number) =>
-      performanceWeekRaw({ att, focus, intensity, tr, pr, po, poRaw, age: ageNow, facility: cfg.facilities ? trainingCenterMultiplier(5, ageNow) : 1, model: cfg.potentialModel, startOverall });
+      performanceWeekRaw({ att, focus, intensity, tr, pr, po, poRaw, age: ageNow, facility: cfg.facilities ? trainingCenterMultiplier(15, ageNow) : 1, model: cfg.potentialModel, startOverall });
 
     for (let s = 1; s <= S; s++) {
       seasonGain.fill(0);

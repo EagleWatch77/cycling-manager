@@ -1,0 +1,49 @@
+/** Academy view model: the JSON of public.academy_my_overview() and the error codes of the academy RPCs. Pure, no I/O. */
+import type { AcademyKind } from './config';
+
+export interface AcademyOffer {
+  id: string; kind: AcademyKind; first_name: string; surname: string; country_iso2: string; country_name: string; age: number; ovr: number;
+  status: 'open' | 'accepted' | 'rejected' | 'expired'; created_at: string; valid_until: string;
+}
+export interface AcademyJunior {
+  id: string; kind: AcademyKind; first_name: string; surname: string; country_iso2: string; country_name: string; age: number; ovr: number;
+  accepted_at: string; days_in_academy: number;
+  /** 0 = nothing revealed, 1 = performance (70 d), 2 = + technique and tactics (140 d), 3 = + development estimate (210 d) */
+  reveal_stage: 0 | 1 | 2 | 3;
+  /** ONLY the revealed attributes (the server never sends the others) */
+  attributes: Record<string, number>;
+  ovr_history: { at: string; ovr: number; reason: string }[];
+  reveal_at: { performance: string; techniqueTactics: string; development: string };
+  development: { potential_stars: number; trainability_band: 'low' | 'medium' | 'high' } | null;
+}
+export type AcademyOverview =
+  | { enabled: false }
+  | {
+      enabled: true; kind: AcademyKind | null; available: boolean; built_level: number; effective_level: number; training_bonus_pct: number;
+      capacity: number; occupied: number; next_offer_at: string; offer: AcademyOffer | null; juniors: AcademyJunior[];
+    };
+
+/** Attribute groups as revealed to the player (Performance first, then Technique + Tactics + Experience). */
+export const PERFORMANCE_ATTRS = ['climbing', 'hills', 'flat', 'sprint', 'timeTrial', 'endurance', 'acceleration'] as const;
+export const TECHNIQUE_ATTRS = ['descending', 'bikeHandling', 'cornering', 'packRiding', 'wetHandling', 'roughSurface'] as const;
+export const TACTICS_ATTRS = ['positioning', 'attackTiming', 'reaction', 'energyManagement', 'breakawaySkill'] as const;
+
+export type AcademyErrorCode =
+  | 'academy_disabled' | 'academy_not_available_in_league' | 'academy_full' | 'offer_not_found' | 'offer_not_open' | 'offer_expired'
+  | 'junior_not_found' | 'not_authenticated' | 'unknown';
+const CODES: AcademyErrorCode[] = ['academy_disabled', 'academy_not_available_in_league', 'academy_full', 'offer_not_found', 'offer_not_open', 'offer_expired', 'junior_not_found', 'not_authenticated'];
+/** Maps a Postgres error message to a stable code (the UI shows an i18n text per code, never the raw database message). */
+export function academyErrorCode(message: string | null | undefined): AcademyErrorCode {
+  const m = message ?? '';
+  return CODES.find((c) => m.includes(c)) ?? 'unknown';
+}
+
+/** Junior races (stage 5): the JSON of public.academy_my_races(). Results hold only public data (no attributes, no hidden values). */
+export interface AcademyRaceResult {
+  junior_id: string; first_name: string; last_name: string; kind: AcademyKind; season_id: string; tour_id: string; game_week: number;
+  status: 'finished' | 'dnf' | 'dns'; experience_gained: number; ovr_at_race: number;
+  /** place among the real juniors of the same Tour, season and category (equal OVR = equal place) */
+  position: number; participants: number;
+}
+export interface AcademyUpcomingTour { tour_id: string; week_number: number; starts_at: string; juniors: number }
+export type AcademyRaces = { enabled: false } | { enabled: true; upcoming: AcademyUpcomingTour[]; results: AcademyRaceResult[] };

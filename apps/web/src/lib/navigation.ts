@@ -2,7 +2,7 @@ import type { LeagueId } from './leagues';
 
 export type NavItemId =
   | 'home' | 'rider' | 'races' | 'calendar' | 'rankings'
-  | 'team' | 'scouting' | 'transfers' | 'staff' | 'finance' | 'sponsors' | 'facilities' | 'settings';
+  | 'team' | 'scouting' | 'transfers' | 'staff' | 'finance' | 'sponsors' | 'facilities' | 'academy' | 'settings';
 
 export interface NavItem {
   id: NavItemId;
@@ -43,6 +43,8 @@ export const SECONDARY_NAV: readonly NavItem[] = [
   // Sponzori: available in every league (Rookie has 1 main + 1 secondary slot); sits directly under Financie.
   { id: 'sponsors', href: '/sponsors', labelKey: 'nav.sponsors', icon: 'crown' },
   { id: 'facilities', href: '/facilities', labelKey: 'nav.facilities', icon: 'building', availableIn: TEAM_LEAGUES },
+  // Mládežnícka akadémia: shown only while the feature flag is ON (AppShell passes hiddenIds); reachable in every league so juniors stay accessible after a relegation to Rookie.
+  { id: 'academy', href: '/academy', labelKey: 'nav.academy', icon: 'sprout' },
 ];
 
 export const SETTINGS_NAV: NavItem =

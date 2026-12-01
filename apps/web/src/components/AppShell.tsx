@@ -6,12 +6,14 @@ import { dateRange, fullDate } from '@/lib/format';
 import { getSeasonSchedule } from '@/data/tourSchedule';
 import { getMySeasonRegistrations } from '@/lib/races/registration';
 import { getMyLeague } from '@/lib/facilities/repository';
+import { getAcademyEnabled } from '@/lib/academy/repository';
 import { getMyManagerName } from '@/lib/profile/manager';
 import { ensureMyDivision } from '@/lib/league/repository';
 import { divisionCode } from '@/lib/league/divisions';
 import { PRIMARY_NAV, SECONDARY_NAV, SETTINGS_NAV } from '@/lib/navigation';
 import { ensureGameStateProcessed } from '@/lib/gameState';
 import { SidebarNavigation } from './SidebarNavigation';
+import { MobileNavDrawer } from './MobileNavDrawer';
 import { TopStatusBar } from './TopStatusBar';
 import { PageHeroBanner } from './PageHeroBanner';
 import { getCalendarState } from '@/lib/calendar/calendarVersion';
@@ -58,10 +60,11 @@ export async function AppShell({
   const scheduled = getSeasonSchedule(season, cal.version);
   // League + sub-league are real (league_memberships). If the sub-league
   // tables are not deployed yet this falls back to the plain league.
-  const [registrations, managerName, division] = await Promise.all([
+  const [registrations, managerName, division, academyOn] = await Promise.all([
     getMySeasonRegistrations(scheduled.map((v) => v.tour.id)),
     getMyManagerName(),
     ensureMyDivision(),
+    getAcademyEnabled(),
   ]);
   const league = division?.league ?? (await getMyLeague());
   const leagueLabel = division ? `${t(`league.${division.league}`)} ${divisionCode(division.number)}` : t(`league.${league}`);
@@ -76,12 +79,24 @@ export async function AppShell({
       <SidebarNavigation
         t={t}
         league={league}
+        hiddenIds={academyOn ? [] : ['academy']}
         activeId={activeId}
         seasonLabel={`${t('races.season')} ${season.seasonNumber}`}
         weekLabel={`${t('races.week')} ${season.currentWeek} / ${season.totalWeeks}`}
         dateLabel={fullDate(season.now, active)}
       />
       <div className="flex min-w-0 flex-1 flex-col">
+        <MobileNavDrawer openLabel={t('nav.menuOpen')} closeLabel={t('nav.menuClose')} title={pageTitle}>
+        <SidebarNavigation variant="drawer"
+          t={t}
+          league={league}
+          hiddenIds={academyOn ? [] : ['academy']}
+          activeId={activeId}
+          seasonLabel={`${t('races.season')} ${season.seasonNumber}`}
+          weekLabel={`${t('races.week')} ${season.currentWeek} / ${season.totalWeeks}`}
+          dateLabel={fullDate(season.now, active)}
+        />
+        </MobileNavDrawer>
         <TopStatusBar
           t={t}
           locale={active}

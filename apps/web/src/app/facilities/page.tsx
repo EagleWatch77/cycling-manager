@@ -1,9 +1,10 @@
 import { getServerDictionary } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/auth';
-import { getMyFacilities, getFacilityCaps, getMyLeague, getEffectiveFacilities } from '@/lib/facilities/repository';
+import { getMyFacilities, getFacilityCaps, getMyLeague, getEffectiveFacilities, getUpgradesEnabled } from '@/lib/facilities/repository';
+import { academyTrainingBonus } from '@/lib/academy/config';
 import {
   TECHNICAL_RISK_REDUCTION, TEAM_CENTER_RIDER_CAPACITY, TEAM_CENTER_STAFF_CAPACITY,
-  upgradePrice, type FacilityId, type FacilityLevel,
+  upgradePrice, effectLevelOf, MAX_FACILITY_LEVEL, TEAM_CENTER_LEVEL_LEAD, type FacilityId, type FacilityLevel,
 } from '@/lib/facilities/config';
 import { scoutingAccuracyLabelKey } from '@/lib/facilities/scouting';
 import { AppShell } from '@/components/AppShell';
@@ -14,16 +15,17 @@ import { FacilityCard, type FacilityCardProps } from '@/components/facilities/Fa
 /**
  * Real local assets only — verified to exist under public/ground/.
  */
-const FACILITY_META: Record<FacilityId, { icon: string; nameKey: string; descKey: string; image: string }> = {
+const FACILITY_META: Record<FacilityId, { icon: string; nameKey: string; descKey: string; image: string | null }> = {
   training: { icon: 'chart', nameKey: 'facilities.trainingCenter', descKey: 'facilities.trainingDesc', image: '/ground/training.png' },
   recovery: { icon: 'heart', nameKey: 'facilities.recoveryCenter', descKey: 'facilities.recoveryDesc', image: '/ground/regeneracne.png' },
   scouting: { icon: 'search', nameKey: 'facilities.scoutingDept', descKey: 'facilities.scoutingDesc', image: '/ground/scouting.png' },
   technical: { icon: 'cog', nameKey: 'facilities.technicalFacility', descKey: 'facilities.technicalDesc', image: '/ground/technicke.png' },
   teamCenter: { icon: 'team', nameKey: 'facilities.teamCenter', descKey: 'facilities.teamCenterDesc', image: '/ground/timove.png' },
+  academy: { icon: 'sprout', nameKey: 'facilities.academy', descKey: 'facilities.academyDesc', image: null },
 };
 
 /** Card render order — Zázemie UI redesign V2 (see the chat report, item 3). */
-const FACILITY_ORDER: readonly FacilityId[] = ['training', 'recovery', 'scouting', 'technical', 'teamCenter'];
+const FACILITY_ORDER: readonly FacilityId[] = ['training', 'recovery', 'scouting', 'technical', 'teamCenter', 'academy'];
 
 function pct(v: number): number {
   return Math.round(v * 100);
@@ -42,7 +44,7 @@ function pct(v: number): number {
  */
 export default async function FacilitiesPage() {
   const { t, locale } = await getServerDictionary();
-  const [facilities, league, admin] = await Promise.all([getMyFacilities(), getMyLeague(), isAdmin()]);
+  const [facilities, league, admin, upgradesEnabled] = await Promise.all([getMyFacilities(), getMyLeague(), isAdmin(), getUpgradesEnabled()]);
   const caps = await getFacilityCaps(league, facilities);
   const effective = getEffectiveFacilities(facilities, caps);
 
@@ -59,17 +61,20 @@ export default async function FacilitiesPage() {
    * canonical effect text as the title, unchanged.
    */
   function currentEffect(id: FacilityId, level: FacilityLevel): { title: string; subtitle: string | null } {
+    if (id === 'academy') return { title: t('facilities.academyEffect', { pct: pct(academyTrainingBonus(level)) }), subtitle: null };
+    // The existing effects are defined for five steps; the 1–15 level is mapped onto a step (owner O-A1, temporary).
+    const step = effectLevelOf(level);
     if (id === 'training') {
-      const title = t(`facilities.trainingIdentity.l${level}`);
-      const subtitle = level === 1 ? null : t(`facilities.trainingIdentitySub.l${level}`);
+      const title = t(`facilities.trainingIdentity.l${step}`);
+      const subtitle = step === 1 ? null : t(`facilities.trainingIdentitySub.l${step}`);
       return { title, subtitle };
     }
     if (id === 'recovery') {
-      return { title: t(`facilities.recoveryIdentity.l${level}`), subtitle: t(`facilities.recoveryIdentitySub.l${level}`) };
+      return { title: t(`facilities.recoveryIdentity.l${step}`), subtitle: t(`facilities.recoveryIdentitySub.l${step}`) };
     }
     if (id === 'scouting') return { title: t(scoutingAccuracyLabelKey(level)), subtitle: null };
-    if (id === 'technical') return { title: t('facilities.technicalEffect', { pct: pct(TECHNICAL_RISK_REDUCTION[level]) }), subtitle: null };
-    return { title: t('facilities.teamCenterEffect', { riders: TEAM_CENTER_RIDER_CAPACITY[level], staff: TEAM_CENTER_STAFF_CAPACITY[level] }), subtitle: null };
+    if (id === 'technical') return { title: t('facilities.technicalEffect', { pct: pct(TECHNICAL_RISK_REDUCTION[step]) }), subtitle: null };
+    return { title: t('facilities.teamCenterEffect', { riders: TEAM_CENTER_RIDER_CAPACITY[step], staff: TEAM_CENTER_STAFF_CAPACITY[step] }), subtitle: null };
   }
 
   /**
@@ -81,13 +86,16 @@ export default async function FacilitiesPage() {
    * unchanged.
    */
   function trainingUnlockText(fromStoredLevel: FacilityLevel): string {
-    return t(`facilities.trainingUnlock.l${fromStoredLevel}`);
+    if (effectLevelOf(fromStoredLevel + 1) === effectLevelOf(fromStoredLevel)) return t('facilities.noNewEffect');
+    return t(`facilities.trainingUnlock.l${effectLevelOf(fromStoredLevel)}`);
   }
   function recoveryUnlockText(fromStoredLevel: FacilityLevel): string {
-    return t(`facilities.recoveryUnlock.l${fromStoredLevel}`);
+    if (effectLevelOf(fromStoredLevel + 1) === effectLevelOf(fromStoredLevel)) return t('facilities.noNewEffect');
+    return t(`facilities.recoveryUnlock.l${effectLevelOf(fromStoredLevel)}`);
   }
 
   function effectFlat(id: FacilityId, level: FacilityLevel): string {
+    if (id !== 'academy' && effectLevelOf(level) === effectLevelOf(level - 1)) return t('facilities.noNewEffect');
     const { title, subtitle } = currentEffect(id, level);
     return subtitle ? `${title} — ${subtitle}` : title;
   }
@@ -109,20 +117,16 @@ export default async function FacilitiesPage() {
     storedLevelNote: t('facilities.storedLevelNote'),
   };
 
-  // Rookie is an onboarding league with facility progression locked
-  // entirely (see lib/leagues.ts: maxFacilityLevel('rookie') === 1, so a
-  // freshly-created rider is already AT the cap) — the admin/dev override
-  // bypasses this for testing (isAdmin() forces the cap to 5 server-side,
-  // see getFacilityCaps()), so an admin viewing their own Rookie account
-  // never sees the Rookie-specific lock message.
-  const rookieLockedForEveryone = league === 'rookie' && !admin;
+  // Upgrades are blocked for every manager until the economy exists (owner O-A5; admin users are exempt, the database checks it again).
+  const upgradesLocked = !upgradesEnabled && !admin;
 
   const cards: FacilityCardProps[] = FACILITY_ORDER.map((id) => {
     const storedLevel = facilities[id];
     const effectiveLevel = effective[id];
     const cap = caps[id];
-    const atMax = storedLevel >= 5;
-    const locked = rookieLockedForEveryone || (!atMax && storedLevel >= cap);
+    const atMax = storedLevel >= MAX_FACILITY_LEVEL;
+    const academyUnavailable = id === 'academy' && league === 'rookie' && !admin;
+    const locked = upgradesLocked || academyUnavailable || (!atMax && storedLevel >= cap);
     const name = t(FACILITY_META[id].nameKey);
     const effect = currentEffect(id, effectiveLevel);
 
@@ -133,12 +137,14 @@ export default async function FacilitiesPage() {
     // already folds the override into the league cap before caps are
     // computed.
     let lockedReason: string | null = null;
-    if (rookieLockedForEveryone) {
-      lockedReason = t('facilities.rookieLocked');
+    if (academyUnavailable) {
+      lockedReason = t('facilities.academyNeedsLeague');
+    } else if (upgradesLocked) {
+      lockedReason = t('facilities.upgradesLocked');
     } else if (locked) {
       const nextLevel = storedLevel + 1;
-      const teamCenterCap = id === 'teamCenter' ? 5 : Math.min(5, facilities.teamCenter + 1);
-      const isTeamCenterBound = id !== 'teamCenter' && teamCenterCap === cap;
+      const teamCenterCap = id === 'teamCenter' || id === 'academy' ? MAX_FACILITY_LEVEL : Math.min(MAX_FACILITY_LEVEL, facilities.teamCenter + TEAM_CENTER_LEVEL_LEAD);
+      const isTeamCenterBound = id !== 'teamCenter' && id !== 'academy' && teamCenterCap === cap;
       lockedReason = isTeamCenterBound
         ? t('facilities.lockedTeamCenter', { level: nextLevel })
         : t('facilities.lockedLeague', { level: nextLevel });
@@ -161,9 +167,9 @@ export default async function FacilitiesPage() {
         : effectFlat(id, (storedLevel + 1) as FacilityLevel)
       ),
       price: atMax ? null : upgradePrice(id, storedLevel) ?? null,
-      rookieLocked: rookieLockedForEveryone,
+      upgradesLocked: upgradesLocked || academyUnavailable,
       lockedReason,
-      devOverrideActive: admin && league === 'rookie' && cap > 1,
+      devOverrideActive: admin && league === 'rookie' && cap > 3,
       labels: {
         ...cardLabels,
         confirmTitle: t('facilities.confirmTitle', { name, level: atMax ? storedLevel : storedLevel + 1 }),

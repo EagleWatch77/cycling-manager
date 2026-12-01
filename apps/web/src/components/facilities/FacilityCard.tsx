@@ -27,7 +27,8 @@ export interface FacilityCardLabels {
 export interface FacilityCardProps {
   id: FacilityId;
   icon: string;
-  image: string;
+  /** Optional picture; a building without a real asset (the academy) shows only its icon. */
+  image: string | null;
   name: string;
   /** One short sentence explaining what the building does — shown under the name. */
   description: string;
@@ -40,8 +41,8 @@ export interface FacilityCardProps {
   currentEffectSubtitle: string | null;
   nextEffectText: string | null;
   price: number | null;
-  /** True only while the player's real league is Rookie (and no admin override applies) — shows the specific "unlocks in Amateur" message instead of a generic per-level lock reason. */
-  rookieLocked: boolean;
+  /** True while upgrades are blocked for this player (no economy yet / academy not available in Rookie) — shows the reason instead of the upgrade button. */
+  upgradesLocked: boolean;
   lockedReason: string | null;
   devOverrideActive: boolean;
   labels: FacilityCardLabels;
@@ -61,16 +62,16 @@ export interface FacilityCardProps {
 export function FacilityCard({
   id, icon, image, name, description, storedLevel, effectiveLevel, cap,
   currentEffectTitle, currentEffectSubtitle, nextEffectText, price,
-  rookieLocked, lockedReason, devOverrideActive, labels,
+  upgradesLocked, lockedReason, devOverrideActive, labels,
 }: FacilityCardProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const atMax = storedLevel >= 5;
-  const locked = rookieLocked || (!atMax && storedLevel >= cap);
+  const atMax = storedLevel >= 15;
+  const locked = upgradesLocked || (!atMax && storedLevel >= cap);
   const canUpgrade = !atMax && !locked;
-  const targetLevel = Math.min(5, storedLevel + 1);
+  const targetLevel = Math.min(15, storedLevel + 1);
 
   function confirm() {
     setError(null);
@@ -91,9 +92,13 @@ export function FacilityCard({
           the same visual height regardless of each asset's own proportions.
           The image is identity, not the main content (see the chat report). */}
       <div className="relative flex h-16 shrink-0 items-end justify-center overflow-hidden bg-surface sm:h-20">
-        <div className="relative h-full w-full">
-          <Image src={image} alt="" fill sizes="(min-width: 1280px) 220px, (min-width: 640px) 33vw, 50vw" className="object-contain object-bottom" />
-        </div>
+        {image ? (
+          <div className="relative h-full w-full">
+            <Image src={image} alt="" fill sizes="(min-width: 1280px) 220px, (min-width: 640px) 33vw, 50vw" className="object-contain object-bottom" />
+          </div>
+        ) : (
+          <span className="mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-teal-rail text-teal"><Icon name={icon} className="h-5 w-5" /></span>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-3">
@@ -103,12 +108,12 @@ export function FacilityCard({
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-table font-bold leading-tight text-navy">{name}</p>
-            <p className="text-2xs text-navy-muted">{labels.levelLabel} {effectiveLevel}/5</p>
+            <p className="text-2xs text-navy-muted">{labels.levelLabel} {effectiveLevel}/15</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1" aria-hidden="true">
-          {Array.from({ length: 5 }, (_, i) => (
+        <div className="flex items-center gap-0.5" aria-hidden="true">
+          {Array.from({ length: 15 }, (_, i) => (
             <span key={i} className={`h-1.5 flex-1 rounded-full ${i < effectiveLevel ? 'bg-teal' : 'bg-line'}`} />
           ))}
         </div>
@@ -131,7 +136,7 @@ export function FacilityCard({
         </div>
 
         <div className="mt-auto pt-1">
-          {rookieLocked ? (
+          {upgradesLocked ? (
             <span className="block rounded-lg bg-line py-1.5 text-center text-2xs font-semibold text-navy-muted">🔒 {lockedReason}</span>
           ) : atMax ? (
             <span className="block rounded-lg bg-teal-light py-1.5 text-center text-2xs font-bold uppercase text-teal-dark">{labels.maxLevel}</span>

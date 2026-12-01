@@ -1,0 +1,49 @@
+/** Clearly labelled SAMPLE data for the design check (?demo=1 / ?demo=2, development builds only). Fictional names, no database. */
+import type { AcademyJunior, AcademyOverview, AcademyRaces } from './model';
+
+const day = 86_400_000;
+const perf = { climbing: 52, hills: 49, flat: 47, sprint: 38, timeTrial: 45, endurance: 51, acceleration: 44 };
+const tt = { descending: 41, bikeHandling: 39, cornering: 40, packRiding: 36, wetHandling: 35, roughSurface: 34, positioning: 33, attackTiming: 30, reaction: 32, energyManagement: 29, breakawaySkill: 28, experience: 9 };
+
+function junior(now: Date, o: { id: string; first: string; sur: string; iso: string; country: string; age: number; ovr: number; days: number; stage: 0 | 1 | 2 | 3; hist: number[] }): AcademyJunior {
+  const joined = now.getTime() - o.days * day;
+  const at = (d: number) => new Date(joined + d * day).toISOString();
+  return {
+    id: o.id, kind: 'u19', first_name: o.first, surname: o.sur, country_iso2: o.iso, country_name: o.country, age: o.age, ovr: o.ovr,
+    accepted_at: at(0), days_in_academy: o.days, reveal_stage: o.stage,
+    attributes: { ...(o.stage >= 1 ? perf : {}), ...(o.stage >= 2 ? tt : {}) },
+    ovr_history: o.hist.map((ovr, i) => ({ at: at(i * 7), ovr, reason: i === 0 ? 'joined' : 'training' })),
+    reveal_at: { performance: at(70), techniqueTactics: at(140), development: at(210) },
+    development: o.stage >= 3 ? { potential_stars: 3, trainability_band: 'medium' } : null,
+  };
+}
+
+export function demoAcademy(now: Date, variant: 1 | 2 | 3 = 1): AcademyOverview {
+  const juniors = [
+    junior(now, { id: 'demo-1', first: 'Matej', sur: 'Hronec', iso: 'SK', country: 'Slovakia', age: 17, ovr: 47, days: 12, stage: 0, hist: [45, 46, 47] }),
+    junior(now, { id: 'demo-2', first: 'Luca', sur: 'Moretti', iso: 'IT', country: 'Italy', age: 18, ovr: 58, days: 150, stage: 2, hist: [52, 53, 54, 55, 55, 56, 57, 57, 58, 58, 58, 58] }),
+    ...(variant >= 2 ? [junior(now, { id: 'demo-3', first: 'Jonas', sur: 'Keller', iso: 'DE', country: 'Germany', age: 19, ovr: 66, days: 230, stage: 3, hist: [56, 58, 60, 62, 63, 64, 65, 66, 66, 66] })] : []),
+  ];
+  const nextSunday = new Date(now.getTime() + 3 * day);
+  if (variant === 3) {   // relegated to Rookie: the academy is closed, the existing juniors stay
+    return { enabled: true, kind: null, available: false, built_level: 9, effective_level: 3, training_bonus_pct: 4, capacity: 3, occupied: juniors.length, next_offer_at: nextSunday.toISOString(), offer: null, juniors };
+  }
+  return {
+    enabled: true, kind: 'u19', available: true, built_level: 9, effective_level: 9, training_bonus_pct: 14, capacity: 3, occupied: juniors.length, next_offer_at: nextSunday.toISOString(),
+    offer: { id: 'demo-offer', kind: 'u19', first_name: 'Tomáš', surname: 'Varga', country_iso2: 'CZ', country_name: 'Czechia', age: 18, ovr: 52, status: 'open', created_at: now.toISOString(), valid_until: nextSunday.toISOString() },
+    juniors,
+  };
+}
+
+/** Sample Tour results for the design check (fictional, matches the demo juniors). */
+export function demoRaces(now: Date): AcademyRaces {
+  const day = 86_400_000;
+  return {
+    enabled: true,
+    upcoming: [{ tour_id: 'coastal-tour', week_number: 6, starts_at: new Date(now.getTime() + 6 * day).toISOString(), juniors: 2 }],
+    results: [
+      { junior_id: 'demo-2', first_name: 'Luca', last_name: 'Moretti', kind: 'u19', season_id: 'season-2', tour_id: 'danube-tour', game_week: 13, status: 'finished', experience_gained: 2, ovr_at_race: 58, position: 2, participants: 5 },
+      { junior_id: 'demo-2', first_name: 'Luca', last_name: 'Moretti', kind: 'u19', season_id: 'season-2', tour_id: 'highlands-tour', game_week: 11, status: 'finished', experience_gained: 2, ovr_at_race: 56, position: 1, participants: 4 },
+    ],
+  };
+}

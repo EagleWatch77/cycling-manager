@@ -3,7 +3,7 @@
  * CENTRUM CLOSE-OUT"). Run with:
  * npx tsx src/lib/facilities/recoveryCenter.test.ts
  */
-import { recoveryCenterMultiplier, RECOVERY_MULTIPLIER } from './config';
+import { recoveryCenterMultiplier, RECOVERY_MULTIPLIER, type FacilityLevel } from './config';
 import { effectiveFacilityLevel, computeFacilityCaps } from './capMath';
 import { weeklyConditionDelta, applyConditionDelta, clamp100 } from '../training/condition';
 import { calculatePerformanceRawGrowth, calculateTechnicalRawGrowth } from '../training/growth';
@@ -18,22 +18,22 @@ function check(name: string, cond: boolean, detail = '') {
 }
 
 // ===== 20. Multiplier table =====
-check('L1 = 1.00', recoveryCenterMultiplier(1) === 1.00);
-check('L2 = 1.05', recoveryCenterMultiplier(2) === 1.05);
-check('L3 = 1.10', recoveryCenterMultiplier(3) === 1.10);
-check('L4 = 1.15', recoveryCenterMultiplier(4) === 1.15);
-check('L5 = 1.20', recoveryCenterMultiplier(5) === 1.20);
+check('L1 = 1.00', recoveryCenterMultiplier(3) === 1.00);
+check('L2 = 1.05', recoveryCenterMultiplier(6) === 1.05);
+check('L3 = 1.10', recoveryCenterMultiplier(9) === 1.10);
+check('L4 = 1.15', recoveryCenterMultiplier(12) === 1.15);
+check('L5 = 1.20', recoveryCenterMultiplier(15) === 1.20);
 check('recoveryCenterMultiplier() mirrors RECOVERY_MULTIPLIER exactly (single source, no drift)',
-  ([1, 2, 3, 4, 5] as const).every((l) => recoveryCenterMultiplier(l) === RECOVERY_MULTIPLIER[l]));
+  ([1, 2, 3, 4, 5] as const).every((l) => recoveryCenterMultiplier((l * 3) as FacilityLevel) === RECOVERY_MULTIPLIER[l]));
 
 // Non-additive: a higher level uses its OWN canonical value, never a stacked product of lower levels.
-check('L5 (1.20) is not the product of L2*L3*L4*L5 (would be ~1.52)', recoveryCenterMultiplier(5) === 1.20);
+check('L5 (1.20) is not the product of L2*L3*L4*L5 (would be ~1.52)', recoveryCenterMultiplier(15) === 1.20);
 
 // ===== 21. Recovery behavior =====
 // Energy recovery / fatigue reduction increase strictly with facility level, all else equal.
 {
   const deltas = ([1, 2, 3, 4, 5] as const).map((l) =>
-    weeklyConditionDelta({ weekType: 'performance', intensity: 'normal', recoveryMultiplier: recoveryCenterMultiplier(l) }));
+    weeklyConditionDelta({ weekType: 'performance', intensity: 'normal', recoveryMultiplier: recoveryCenterMultiplier((l * 3) as FacilityLevel) }));
   const energyIncreasing = deltas.every((d, i) => i === 0 || d.energyDelta > deltas[i - 1].energyDelta);
   const fatigueImproving = deltas.every((d, i) => i === 0 || d.fatigueDelta < deltas[i - 1].fatigueDelta);
   check('Energy recovery strictly increases with facility level (L1->L5)', energyIncreasing, JSON.stringify(deltas.map((d) => d.energyDelta)));
@@ -42,11 +42,11 @@ check('L5 (1.20) is not the product of L2*L3*L4*L5 (would be ~1.52)', recoveryCe
 
 // Training cost is untouched by facility level (only the recovery component moves).
 {
-  const l1 = weeklyConditionDelta({ weekType: 'performance', intensity: 'hard', recoveryMultiplier: recoveryCenterMultiplier(1) });
-  const l5 = weeklyConditionDelta({ weekType: 'performance', intensity: 'hard', recoveryMultiplier: recoveryCenterMultiplier(5) });
+  const l1 = weeklyConditionDelta({ weekType: 'performance', intensity: 'hard', recoveryMultiplier: recoveryCenterMultiplier(3) });
+  const l5 = weeklyConditionDelta({ weekType: 'performance', intensity: 'hard', recoveryMultiplier: recoveryCenterMultiplier(15) });
   // Isolate the fixed training-cost component: energyDelta - recoveryComponent must equal -15 (Hard's ENERGY_COST) regardless of level.
-  const trainingCostFromL1 = l1.energyDelta - 4 * 5 * recoveryCenterMultiplier(1);
-  const trainingCostFromL5 = l5.energyDelta - 4 * 5 * recoveryCenterMultiplier(5);
+  const trainingCostFromL1 = l1.energyDelta - 4 * 5 * recoveryCenterMultiplier(3);
+  const trainingCostFromL5 = l5.energyDelta - 4 * 5 * recoveryCenterMultiplier(15);
   check('training energy cost (-15 for Hard) is identical at L1 and L5 — facility never touches the cost itself',
     Math.abs(trainingCostFromL1 - trainingCostFromL5) < 1e-9 && Math.abs(trainingCostFromL1 - (-15)) < 1e-9,
     `L1-derived cost=${trainingCostFromL1} L5-derived cost=${trainingCostFromL5}`);
@@ -76,27 +76,27 @@ check('readinessEffectiveness() takes only (score) — no facility parameter', r
 
 // Experience / Form / Morale / Fitness: structurally impossible to touch — weeklyConditionDelta()'s return type only has energyDelta/fatigueDelta.
 {
-  const d = weeklyConditionDelta({ weekType: 'performance', intensity: 'light', recoveryMultiplier: recoveryCenterMultiplier(5) });
+  const d = weeklyConditionDelta({ weekType: 'performance', intensity: 'light', recoveryMultiplier: recoveryCenterMultiplier(15) });
   const keys = Object.keys(d).sort();
   check('weeklyConditionDelta() result has ONLY energyDelta/fatigueDelta — no experience/form/morale/fitness field exists to accidentally change', JSON.stringify(keys) === JSON.stringify(['energyDelta', 'fatigueDelta']), JSON.stringify(keys));
 }
 
 // ===== 22. Relegation =====
-// Team Center fixed at max (5) so only the league cap is under test — see computeFacilityCaps() in capMath.ts.
+// Team Center fixed at max (old 5 = 15 on the 1–15 scale) so only the league cap is under test — see computeFacilityCaps() in capMath.ts.
 {
-  const capPro = computeFacilityCaps(4, 5).recovery;
-  check('stored L4 + Pro cap -> effective L4', effectiveFacilityLevel(4, capPro) === 4, `${capPro}`);
+  const capPro = computeFacilityCaps(12, 15).recovery;
+  check('stored L4 + Pro cap -> effective L4', effectiveFacilityLevel(12, capPro) === 12, `${capPro}`);
 
-  const capContinental = computeFacilityCaps(3, 5).recovery;
-  check('stored L4 + Continental cap -> effective L3', effectiveFacilityLevel(4, capContinental) === 3, `${capContinental}`);
+  const capContinental = computeFacilityCaps(9, 15).recovery;
+  check('stored L4 + Continental cap -> effective L3', effectiveFacilityLevel(12, capContinental) === 9, `${capContinental}`);
 
-  const capAmateur = computeFacilityCaps(2, 5).recovery;
-  check('stored L4 + Amateur cap -> effective L2', effectiveFacilityLevel(4, capAmateur) === 2, `${capAmateur}`);
+  const capAmateur = computeFacilityCaps(6, 15).recovery;
+  check('stored L4 + Amateur cap -> effective L2', effectiveFacilityLevel(12, capAmateur) === 6, `${capAmateur}`);
 
-  const capRookie = computeFacilityCaps(1, 5).recovery;
-  check('stored L4 + Rookie cap -> effective L1', effectiveFacilityLevel(4, capRookie) === 1, `${capRookie}`);
+  const capRookie = computeFacilityCaps(3, 15).recovery;
+  check('stored L4 + Rookie cap -> effective L1', effectiveFacilityLevel(12, capRookie) === 3, `${capRookie}`);
 
-  check('back to Pro -> effective L4 again, stored L4 never decreased', effectiveFacilityLevel(4, capPro) === 4);
+  check('back to Pro -> effective L4 again, stored L4 never decreased', effectiveFacilityLevel(12, capPro) === 12);
 }
 
 // ===== 23. Clamp / rounding =====
@@ -107,7 +107,7 @@ check('clamp100 never drops below 0', clamp100(-20) === 0);
 
 // Rounding: L3's fractional recovery (5 days * 5 energy * 1.10 = 27.5) must round to a whole number, deterministically.
 {
-  const delta = weeklyConditionDelta({ weekType: 'performance', intensity: 'normal', recoveryMultiplier: recoveryCenterMultiplier(3) });
+  const delta = weeklyConditionDelta({ weekType: 'performance', intensity: 'normal', recoveryMultiplier: recoveryCenterMultiplier(9) });
   check('L3 Normal recovery raw delta is genuinely fractional (audit baseline)', !Number.isInteger(delta.energyDelta), `${delta.energyDelta}`);
   const result = applyConditionDelta({ energy: 50, fatigue: 50 }, delta);
   check('applyConditionDelta() always returns whole-number Energy', Number.isInteger(result.energy), `${result.energy}`);

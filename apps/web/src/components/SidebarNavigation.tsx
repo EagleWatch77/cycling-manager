@@ -9,17 +9,21 @@ import { Icon } from './ui/Icon';
  * per-league availability from `isAvailable()`, so no league logic lives here.
  */
 export function SidebarNavigation({
-  t, league, activeId, seasonLabel, weekLabel, dateLabel,
+  t, league, activeId, seasonLabel, weekLabel, dateLabel, hiddenIds = [], variant = 'desktop',
 }: {
   t: T;
   league: LeagueId;
+  /** Nav items to hide (feature flags that are OFF). */
+  hiddenIds?: readonly string[];
+  /** desktop = fixed rail from the md breakpoint up; drawer = full-width content of the mobile menu drawer. */
+  variant?: 'desktop' | 'drawer';
   activeId: string;
   seasonLabel: string;
   weekLabel: string;
   dateLabel: string;
 }) {
   return (
-    <nav className="sticky top-0 flex h-screen w-52 shrink-0 flex-col border-r border-line bg-card">
+    <nav className={variant === 'drawer' ? 'flex h-full w-full flex-col bg-card' : 'sticky top-0 hidden h-screen w-52 shrink-0 flex-col border-r border-line bg-card md:flex'}>
       {/* Top: logo — fixed, never scrolls or shrinks. */}
       <div className="flex shrink-0 items-center px-4 py-4">
         <Logo className="h-auto w-full" width={150} priority />
@@ -28,7 +32,7 @@ export function SidebarNavigation({
       {/* Middle: navigation groups — the only part that scrolls if content ever outgrows the viewport. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <NavGroup t={t} label={t('nav.group.core')} items={PRIMARY_NAV} league={league} activeId={activeId} />
-        <NavGroup t={t} label={t('nav.group.later')} items={SECONDARY_NAV} league={league} activeId={activeId} />
+        <NavGroup t={t} label={t('nav.group.later')} items={SECONDARY_NAV.filter((i) => !hiddenIds.includes(i.id))} league={league} activeId={activeId} />
       </div>
 
       {/* Bottom: settings + season info — fixed, always fully visible. */}

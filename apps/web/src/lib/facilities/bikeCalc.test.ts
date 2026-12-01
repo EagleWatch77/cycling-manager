@@ -27,9 +27,9 @@ check('clamp0to100 passes through in-range values', clamp0to100(63) === 63);
   check('worn tires produce a positive base price', worn.basePrice > 0, `${worn.basePrice}`);
   check('at L1 (0% discount), discounted price equals base price', worn.discountedPrice === worn.basePrice);
 
-  const wornDiscounted = computeServiceQuote({ tires: 50, brakes: 100, drivetrain: 100 }, 5);
-  check('Technical Center L5 (-20%) reduces the price', wornDiscounted.discountedPrice < worn.basePrice, `${wornDiscounted.discountedPrice} vs ${worn.basePrice}`);
-  check('L5 discount is exactly 20% off base', wornDiscounted.discountedPrice === Math.round(worn.basePrice * 0.8), `${wornDiscounted.discountedPrice}`);
+  const wornDiscounted = computeServiceQuote({ tires: 50, brakes: 100, drivetrain: 100 }, 15);
+  check('Technical Center level 15 = old L5 (-20%) reduces the price', wornDiscounted.discountedPrice < worn.basePrice, `${wornDiscounted.discountedPrice} vs ${worn.basePrice}`);
+  check('level 15 (old L5) discount is exactly 20% off base', wornDiscounted.discountedPrice === Math.round(worn.basePrice * 0.8), `${wornDiscounted.discountedPrice}`);
 
   const tiresItem = worn.items.find((i) => i.component === 'tires')!;
   check('a component below 75% is flagged recommended', tiresItem.recommended === true);

@@ -1,4 +1,4 @@
-import type { FacilityId, FacilityLevel } from './config';
+import { MAX_FACILITY_LEVEL, TEAM_CENTER_LEVEL_LEAD, type FacilityId, type FacilityLevel } from './config';
 
 /**
  * Pure cap math — no I/O, so it's directly unit-testable (see
@@ -9,7 +9,7 @@ import type { FacilityId, FacilityLevel } from './config';
  * teamCenterLevel + 1); Team Center itself is only ever league-capped.
  */
 export function computeFacilityCaps(leagueCap: FacilityLevel, teamCenterLevel: FacilityLevel): Record<FacilityId, FacilityLevel> {
-  const teamCenterDerived = Math.min(5, teamCenterLevel + 1) as FacilityLevel;
+  const teamCenterDerived = Math.min(MAX_FACILITY_LEVEL, teamCenterLevel + TEAM_CENTER_LEVEL_LEAD) as FacilityLevel;
   const otherCap = Math.min(leagueCap, teamCenterDerived) as FacilityLevel;
 
   return {
@@ -18,6 +18,8 @@ export function computeFacilityCaps(leagueCap: FacilityLevel, teamCenterLevel: F
     scouting: otherCap,
     technical: otherCap,
     teamCenter: leagueCap,
+    // The academy is limited by the league cap only (no Team Center rule) — the academy does not exist in Rookie, see academyAvailable().
+    academy: leagueCap,
   };
 }
 

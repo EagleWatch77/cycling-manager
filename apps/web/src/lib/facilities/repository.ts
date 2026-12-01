@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { isAdmin } from '@/lib/admin/auth';
 import { maxFacilityLevel, LEAGUES, type LeagueId } from '@/lib/leagues';
 import { computeFacilityCaps, effectiveFacilityLevel } from './capMath';
-import type { FacilityId, FacilityLevel } from './config';
+import { MAX_FACILITY_LEVEL, type FacilityId, type FacilityLevel } from './config';
 
 /**
  * The current player's real league, read from public.profiles.league.
@@ -32,10 +32,12 @@ export interface PlayerFacilities {
   scouting: FacilityLevel;
   technical: FacilityLevel;
   teamCenter: FacilityLevel;
+  /** Mládežnícka akadémia (building level 1–15); no effect outside the academy. */
+  academy: FacilityLevel;
 }
 
 const DEFAULT_FACILITIES: PlayerFacilities = {
-  training: 1, recovery: 1, scouting: 1, technical: 1, teamCenter: 1,
+  training: 1, recovery: 1, scouting: 1, technical: 1, teamCenter: 1, academy: 1,
 };
 
 function fromRow(row: Record<string, unknown>): PlayerFacilities {
@@ -45,6 +47,7 @@ function fromRow(row: Record<string, unknown>): PlayerFacilities {
     scouting: row.scouting_level as FacilityLevel,
     technical: row.technical_level as FacilityLevel,
     teamCenter: row.team_center_level as FacilityLevel,
+    academy: ((row.academy_level as number | undefined) ?? 1) as FacilityLevel,
   };
 }
 
@@ -80,7 +83,7 @@ export async function getMyFacilities(): Promise<PlayerFacilities> {
  */
 export async function getFacilityCaps(league: LeagueId, facilities: PlayerFacilities): Promise<Record<FacilityId, FacilityLevel>> {
   const admin = await isAdmin();
-  const leagueCap = (admin ? 5 : maxFacilityLevel(league)) as FacilityLevel;
+  const leagueCap = (admin ? MAX_FACILITY_LEVEL : maxFacilityLevel(league)) as FacilityLevel;
   return computeFacilityCaps(leagueCap, facilities.teamCenter);
 }
 
@@ -98,16 +101,17 @@ export function getEffectiveFacilities(facilities: PlayerFacilities, caps: Recor
     scouting: effectiveFacilityLevel(facilities.scouting, caps.scouting),
     technical: effectiveFacilityLevel(facilities.technical, caps.technical),
     teamCenter: effectiveFacilityLevel(facilities.teamCenter, caps.teamCenter),
+    academy: effectiveFacilityLevel(facilities.academy, caps.academy),
   };
 }
 
 export type UpgradeFacilityResult =
   | { ok: true; facilities: PlayerFacilities }
-  | { ok: false; reason: 'not-authenticated' | 'max-level' | 'cap-reached' | 'error' };
+  | { ok: false; reason: 'not-authenticated' | 'max-level' | 'cap-reached' | 'upgrades-disabled' | 'error' };
 
 const DB_FACILITY_ID: Record<FacilityId, string> = {
   training: 'training', recovery: 'recovery', scouting: 'scouting',
-  technical: 'technical', teamCenter: 'team_center',
+  technical: 'technical', teamCenter: 'team_center', academy: 'academy',
 };
 
 /**
@@ -129,9 +133,20 @@ export async function upgradeFacility(facility: FacilityId): Promise<UpgradeFaci
   if (error) {
     if (error.message?.includes('facility_max_level')) return { ok: false, reason: 'max-level' };
     if (error.message?.includes('facility_cap_reached')) return { ok: false, reason: 'cap-reached' };
+    if (error.message?.includes('upgrades_disabled')) return { ok: false, reason: 'upgrades-disabled' };
     return { ok: false, reason: 'error' };
   }
   if (!data) return { ok: false, reason: 'error' };
 
   return { ok: true, facilities: fromRow(data as Record<string, unknown>) };
+}
+
+/**
+ * Whether building upgrades are open at all. FALSE until the economy exists (owner O-A5): public.facility_settings.upgrades_enabled is
+ * false by default and clients cannot change it. Admin users are never blocked (the database checks that itself). Any error = blocked.
+ */
+export async function getUpgradesEnabled(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('facility_upgrades_enabled');
+  return !error && data === true;
 }

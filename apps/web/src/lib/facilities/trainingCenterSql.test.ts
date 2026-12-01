@@ -65,5 +65,14 @@ check('TRAINING_CENTER_L5_PERFORMANCE_DECLINE_REDUCTION constant is 0.15', /TRAI
     !/decline/i.test(processFnBody) && !/retention/i.test(processFnBody), `body length ${processFnBody.length}`);
 }
 
+// The 1–15 scale (migration 20261130_01): the effective level feeding the age-band unlock levels above is the old STEP (1–5), mapped from the building level.
+{
+  const mig = fs.readFileSync(path.join(__dirname, '../../../../../supabase/migrations/20261130_01_facility_scale_15.sql'), 'utf8');
+  check('migration: training effective level = facility_effect_level(least(built, cap)) (original path)', mig.includes('v_effective_training_level := public.facility_effect_level(least(v_training_level, v_training_cap));'));
+  check('migration: training effective level = facility_effect_level(least(built, cap)) (Development V2 path)', mig.includes('v_etl := public.facility_effect_level(least(v_tl, v_cap));'));
+  check('migration: Team Center rule is +3 on the new scale (both paths)', mig.includes('v_team_center_cap := least(15, v_team_center_level + 3);') && mig.includes('v_team_cap := least(15, v_tcl + 3);'));
+}
+
 console.log(`\n  ${pass}/${pass + fail} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
+

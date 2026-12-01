@@ -24,8 +24,8 @@ const multBlockMatch = schemaSql.match(/v_recovery_multiplier := case v_effectiv
 check('schema.sql has the v_recovery_multiplier CASE block keyed on v_effective_recovery_level (not stored level)', !!multBlockMatch);
 const multBlock = multBlockMatch?.[1] ?? '';
 for (const level of [1, 2, 3, 4, 5] as const) {
-  check(`SQL level ${level} -> ${RECOVERY_MULTIPLIER[level].toFixed(2)} matches TS recoveryCenterMultiplier(${level})`,
-    new RegExp(`when ${level} then ${RECOVERY_MULTIPLIER[level].toFixed(2)}`).test(multBlock) && recoveryCenterMultiplier(level as 1 | 2 | 3 | 4 | 5) === RECOVERY_MULTIPLIER[level],
+  check(`SQL level ${level} -> ${RECOVERY_MULTIPLIER[level].toFixed(2)} matches TS recoveryCenterMultiplier(${level * 3}) (old step ${level})`,
+    new RegExp(`when ${level} then ${RECOVERY_MULTIPLIER[level].toFixed(2)}`).test(multBlock) && recoveryCenterMultiplier((level * 3) as 3 | 6 | 9 | 12 | 15) === RECOVERY_MULTIPLIER[level],
     multBlock);
 }
 
@@ -64,5 +64,14 @@ check("SQL rounds Fatigue the same way", /v_new_fatigue := least\(100, greatest\
   check("config.ts no longer exports the old RECOVERY_BONUS", !/export const RECOVERY_BONUS/.test(fs.readFileSync(path.join(__dirname, 'config.ts'), 'utf8')));
 }
 
+// 4. The 1–15 scale (migration 20261130_01): the two live training functions are patched to read the effective level through the SAME step mapping.
+{
+  const mig = fs.readFileSync(path.join(__dirname, '../../../../../supabase/migrations/20261130_01_facility_scale_15.sql'), 'utf8');
+  check('migration maps the effective recovery level onto the old step with facility_effect_level() (original path)',
+    mig.includes('v_effective_recovery_level := public.facility_effect_level(least(v_recovery_level, v_training_cap));'));
+  check('migration maps the V2 recovery level onto the old step too', mig.includes('v_erl := public.facility_effect_level(least(v_rl, v_cap));'));
+}
+
 console.log(`\n  ${pass}/${pass + fail} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
+

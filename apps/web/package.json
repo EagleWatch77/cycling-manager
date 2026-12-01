@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "i18n:check": "tsx src/i18n/validate.ts"
+    "i18n:check": "tsx src/i18n/validate.ts",
+    "test:all": "node scripts/run-tests.mjs",
+    "test:runner": "node scripts/run-tests.selftest.mjs"
   },
   "dependencies": {
     "next": "15.5.25",

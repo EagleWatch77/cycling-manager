@@ -1,0 +1,52 @@
+import 'server-only';
+import { createClient } from '@/lib/supabase/server';
+import { academyErrorCode, type AcademyErrorCode, type AcademyOverview, type AcademyRaces } from './model';
+
+/**
+ * Server-side access to the youth academy. EVERY rule lives in the database (security definer RPCs reading auth.uid()); this file only calls them.
+ * The client never receives hidden values: the overview JSON contains only what the real-day reveal allows.
+ */
+export type AcademyActionResult = { ok: true } | { ok: false; code: AcademyErrorCode };
+
+/** Feature flag for the navigation (any error = OFF). */
+export async function getAcademyEnabled(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('academy_enabled');
+  return !error && data === true;
+}
+
+/** Overview for the page. While the academy is open for the manager the weekly offer is created first (idempotent, one per week). */
+export async function loadAcademy(): Promise<AcademyOverview> {
+  const supabase = await createClient();
+  // trains what is due BEFORE anything is shown (idempotent; the database refuses while the academy is off)
+  await supabase.rpc('academy_process_my_training');
+  const first = await supabase.rpc('academy_my_overview');
+  if (first.error || !first.data) {
+    if (first.error) console.error(`[academy] overview failed: code=${first.error.code} message=${first.error.message}`);
+    return { enabled: false };
+  }
+  const o = first.data as AcademyOverview;
+  if (!o.enabled || !o.available) return o;
+  const claim = await supabase.rpc('academy_claim_weekly_offer');
+  if (claim.error) { console.error(`[academy] claim failed: ${claim.error.message}`); return o; }
+  const second = await supabase.rpc('academy_my_overview');
+  return (second.data as AcademyOverview | null) ?? o;
+}
+
+/** Tours of the juniors: upcoming starts and results. Any error = no races section (the rest of the page still works). */
+export async function loadAcademyRaces(): Promise<AcademyRaces> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('academy_my_races');
+  if (error || !data) { if (error) console.error(`[academy] races failed: code=${error.code} message=${error.message}`); return { enabled: false }; }
+  return data as AcademyRaces;
+}
+
+async function call(fn: string, args: Record<string, string>): Promise<AcademyActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(fn, args);
+  if (error) { console.error(`[academy] ${fn} failed: ${error.message}`); return { ok: false, code: academyErrorCode(error.message) }; }
+  return { ok: true };
+}
+export const acceptOffer = (offerId: string) => call('academy_accept_offer', { p_offer_id: offerId });
+export const rejectOffer = (offerId: string) => call('academy_reject_offer', { p_offer_id: offerId });
+export const releaseJunior = (riderId: string) => call('academy_release_junior', { p_rider_id: riderId });
