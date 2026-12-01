@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { acceptOfferAction, rejectOfferAction, releaseJuniorAction } from '@/app/academy/actions';
+import { acceptOfferAction, rejectOfferAction, releaseJuniorAction, setSuccessorAction, clearSuccessorAction } from '@/app/academy/actions';
 import type { AcademyErrorCode } from '@/lib/academy/model';
 
 export interface ActionLabels {
   accept: string; reject: string; release: string; confirm: string; cancel: string; working: string;
   rejectTitle: string; rejectText: string; releaseTitle: string; releaseText: string; fullHint: string;
+  setSuccessor: string; clearSuccessor: string; successorSetTitle: string; successorSetText: string; successorReplaceText: string; successorClearTitle: string; successorClearText: string;
   errors: Record<'full' | 'expired' | 'notOpen' | 'notAvailable' | 'generic', string>;
 }
 function errorText(code: AcademyErrorCode, l: ActionLabels): string {
@@ -89,6 +90,29 @@ export function ReleaseButton({ riderId, name, demo, labels }: { riderId: string
       <button type="button" disabled={demo} onClick={() => { setError(null); setOpen(true); }}
         className="rounded-lg border border-line px-3 py-1.5 text-2xs font-semibold text-navy-soft transition-colors hover:border-danger hover:text-danger disabled:opacity-50">{labels.release}</button>
       {open && <Confirm title={labels.releaseTitle} text={labels.releaseText.replace('{name}', name)} labels={labels} pending={pending} error={error} onCancel={() => setOpen(false)} onConfirm={confirm} />}
+    </>
+  );
+}
+
+/** Plan / cancel the successor. Always asks first (cancelling or replacing may send an over-limit junior away at once). */
+export function SuccessorButton({ riderId, name, isSuccessor, hasOther, demo, labels }: { riderId: string; name: string; isSuccessor: boolean; hasOther: boolean; demo: boolean; labels: ActionLabels }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const confirm = () => {
+    setError(null);
+    start(async () => {
+      const r = await (isSuccessor ? clearSuccessorAction() : setSuccessorAction(riderId));
+      if (r.ok) setOpen(false); else setError(errorText(r.code, labels));
+    });
+  };
+  const title = isSuccessor ? labels.successorClearTitle : labels.successorSetTitle;
+  const text = isSuccessor ? labels.successorClearText.replace('{name}', name) : labels.successorSetText.replace('{name}', name) + (hasOther ? labels.successorReplaceText : '');
+  return (
+    <>
+      <button type="button" disabled={demo} onClick={() => { setError(null); setOpen(true); }}
+        className="rounded-lg border border-line px-3 py-1.5 text-2xs font-semibold text-navy-soft transition-colors hover:border-teal hover:text-teal-dark disabled:opacity-50">{isSuccessor ? labels.clearSuccessor : labels.setSuccessor}</button>
+      {open && <Confirm title={title} text={text} labels={labels} pending={pending} error={error} onCancel={() => setOpen(false)} onConfirm={confirm} />}
     </>
   );
 }

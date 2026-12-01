@@ -38,12 +38,30 @@ export function academyErrorCode(message: string | null | undefined): AcademyErr
   return CODES.find((c) => m.includes(c)) ?? 'unknown';
 }
 
-/** Junior races (stage 5): the JSON of public.academy_my_races(). Results hold only public data (no attributes, no hidden values). */
+/** Junior races (stage 5): the JSON of public.academy_my_races(). Only public data: no attributes, no scores - the database sends PLACES only. */
+export interface AcademyRaceStage { n: number; difficulty: 'flat' | 'hilly' | 'mountain' | 'classics'; position: number | null }
 export interface AcademyRaceResult {
   junior_id: string; first_name: string; last_name: string; kind: AcademyKind; season_id: string; tour_id: string; game_week: number;
-  status: 'finished' | 'dnf' | 'dns'; experience_gained: number; ovr_at_race: number;
-  /** place among the real juniors of the same Tour, season and category (equal OVR = equal place) */
-  position: number; participants: number;
+  status: 'finished' | 'dnf' | 'dns'; experience_gained: number; ovr_at_race: number | null;
+  /** true when every entry of the Tour (same season and category) is processed: only then the places are shown and they never change again */
+  final: boolean; pending: number;
+  /** overall place and number of starters of the Tour, season and category (null until `final`) */
+  position: number | null; participants: number | null;
+  stages: AcademyRaceStage[];
 }
 export interface AcademyUpcomingTour { tour_id: string; week_number: number; starts_at: string; juniors: number }
 export type AcademyRaces = { enabled: false } | { enabled: true; upcoming: AcademyUpcomingTour[]; results: AcademyRaceResult[] };
+
+/** Stage 6: the JSON of public.academy_my_departures(): when each junior must leave, the planned successor and the juniors waiting for the (future) transfer market. */
+export interface AcademyJuniorDeparture {
+  junior_id: string; is_successor: boolean; leaves_at: string; leaves_age: number; leaves_at_as_successor: string;
+  /** older than the age limit of his category: allowed only as the planned successor, no longer races */
+  over_category_limit: boolean;
+}
+export interface AcademyDepartedJunior {
+  junior_id: string; first_name: string; last_name: string; country_iso2: string; country_name: string; kind: AcademyKind;
+  age: number; ovr: number; left_at: string; reason: 'age' | 'released' | null; market_state: 'awaiting_market';
+}
+export type AcademyDepartures =
+  | { enabled: false }
+  | { enabled: true; successor_id: string | null; juniors: AcademyJuniorDeparture[]; departed: AcademyDepartedJunior[] };

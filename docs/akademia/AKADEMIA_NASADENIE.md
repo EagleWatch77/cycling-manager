@@ -13,7 +13,9 @@ Migrácia 01 zmení úrovne zázemia na stupnicu 1–15 a nový kód to očakáv
 2. To isté so `20261130_02_academy_foundation.sql`.
 3. To isté so `20261130_03_academy_training.sql`.
 4. To isté so `20261130_04_academy_junior_races.sql`.
-5. Hneď potom nasaď kód (bod 2).
+5. To isté so `20261130_05_academy_departure.sql`.
+6. Hneď potom nasaď kód (bod 2).
+Súbory spúšťaj vždy v tomto poradí. Ak niektorý starší spustíš znova, spusti potom znova aj všetky novšie (nahrádzajú niektoré funkcie).
 Každý súbor je v jednej transakcii: pri chybe sa nič nezmení. Súbory sú opakovateľné.
 
 Kontrola po migráciách (SQL editor):
@@ -38,4 +40,4 @@ Vypnutie: `update public.academy_settings set enabled = false;`
 Vylepšovanie budov pre bežných hráčov (nie je schválené, nerob): `update public.facility_settings set upgrades_enabled = true;`
 
 ## 5. Návrat späť
-Najprv `supabase/diagnostics/academy/ROLLBACK_academy_junior_races.sql`, potom `ROLLBACK_academy_training.sql`, potom `ROLLBACK_academy_foundation.sql` (zmaže akadémiu a jej dáta), potom `ROLLBACK_facility_scale_15.sql` (úrovne ÷3; odmietne, ak sa úrovne už nedajú vrátiť). Rollback kódu: vráť commit v GitHub Desktop. Pri vážnom probléme obnov zálohu.
+Najprv `supabase/diagnostics/academy/ROLLBACK_academy_departure.sql` (odídení juniori sa NEMAŽÚ), potom `ROLLBACK_academy_junior_races.sql`, potom `ROLLBACK_academy_training.sql`, potom `ROLLBACK_academy_foundation.sql` (zmaže akadémiu a jej dáta), potom `ROLLBACK_facility_scale_15.sql` (úrovne ÷3; odmietne, ak sa úrovne už nedajú vrátiť). Rollback kódu: vráť commit v GitHub Desktop. Pri vážnom probléme obnov zálohu.

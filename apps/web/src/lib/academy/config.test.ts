@@ -4,7 +4,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { EXPERIENCE_PER_TOUR, ACADEMY_CAPACITY, AGE_WINDOWS, MAX_AGE, SUCCESSOR_EXTRA_YEARS, ACADEMY_TRAINING_BONUS, APTITUDE, CANDIDATE_VALID_DAYS, DEFAULT_TRAINER_COEFFICIENT, GENERATOR_CONFIG, POTENTIAL_BANDS, REVEAL_DAYS, TRAINING, academyTrainingBonus } from './config';
+import { SEGMENT_SKILL_WEIGHTS } from '../../../../../packages/race-engine/src/config/segmentSkills';
+import { TOURS } from '@/data/tours';
+import { EXPERIENCE_PER_TOUR, JUNIOR_RACE, ACADEMY_CAPACITY, AGE_WINDOWS, MAX_AGE, SUCCESSOR_EXTRA_YEARS, ACADEMY_TRAINING_BONUS, APTITUDE, CANDIDATE_VALID_DAYS, DEFAULT_TRAINER_COEFFICIENT, GENERATOR_CONFIG, POTENTIAL_BANDS, REVEAL_DAYS, TRAINING, academyTrainingBonus } from './config';
 
 let pass = 0, fail = 0;
 const ok = (n: string) => { pass++; console.log(`  PASS  ${n}`); };
@@ -38,6 +40,17 @@ for (const k of Object.keys(sqlA)) eq(`aptitude.${k}`, sqlA[k], (APTITUDE as Rec
 const sql4 = readFileSync(resolve(process.cwd(), '../../supabase/migrations/20261130_04_academy_junior_races.sql'), 'utf8');
 const m4 = sql4.match(/\('experience_per_tour',\s*'([\s\S]*?)',\s*'[^']*'\)/);
 same('experience per Tour (migration 04) = EXPERIENCE_PER_TOUR', m4 ? JSON.parse(m4[1]) : null, EXPERIENCE_PER_TOUR);
+function row4(key: string): unknown {
+  const m = sql4.match(new RegExp(`\\('${key}',\\s*'([\\s\\S]*?)',\\s*'[^']*'\\)`));
+  if (!m) throw new Error(`config row ${key} not found in migration 04`);
+  return JSON.parse(m[1]);
+}
+same('race weights (migration 04) = SEGMENT_SKILL_WEIGHTS of the race engine (flat, hilly, mountain, classics)', row4('race_weights'),
+  Object.fromEntries((['flat', 'hilly', 'mountain', 'classics'] as const).map((k) => [k, (SEGMENT_SKILL_WEIGHTS as Record<string, { weights: object }>)[k.toUpperCase()].weights])));
+for (const k of ['flat', 'hilly', 'mountain', 'classics']) eq(`weights of ${k} sum to 100`, Object.values((row4('race_weights') as Record<string, Record<string, number>>)[k]).reduce((a, b) => a + b, 0), 100);
+same('stage profiles (migration 04) = masterStages of data/tours.ts', row4('tour_stage_profiles'), Object.fromEntries(TOURS.map((t) => [t.id, t.masterStages.map((s) => s.difficulty)])));
+eq('noise amplitude', (row4('race_noise') as { amplitude: number }).amplitude, JUNIOR_RACE.noiseAmplitude);
+eq('finalize batch', (row4('finalize_batch') as { managers: number }).managers, JUNIOR_RACE.finalizeBatchManagers);
 eq('bonus at effective level 7 = 12 %', academyTrainingBonus(7), 0.12);
 eq('bonus at level 1 = 0 %, level 15 = 20 %', [academyTrainingBonus(1), academyTrainingBonus(15)], [0, 0.2]);
 eq('potential shares sum to 100', Math.round(POTENTIAL_BANDS.reduce((s, b) => s + b.share, 0) * 10) / 10, 100);

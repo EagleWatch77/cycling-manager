@@ -139,7 +139,7 @@ JG=$(mkjunior $MG $((SEASON_START-3)) u19 19)                    # joined 3 week
 as $MG "select public.academy_process_my_training()" >/dev/null
 eq "age 19 in the old season, 20 in the new one" "$(q "select public.academy_age(joined_age, joined_season, public.academy_week_start($SEASON_START-1)) || '/' || public.academy_age(joined_age, joined_season, public.academy_week_start($SEASON_START)) from public.academy_riders where id='$JG'")" "19/20"
 eq "only the weeks of the season in which he is still 19 are trained (3)" "$(q "select count(*) from public.academy_training_log where rider_id='$JG'")" "3"
-eq "overview shows the derived age (20)" "$(as $MG "select j ->> 'age' from jsonb_array_elements(public.academy_my_overview() -> 'juniors') j where j ->> 'id' = '$JG'")" "20"
+eq "the derived age is 20 now, so he has LEFT the active list (stage 6: mandatory age departure, not deleted)" "$(as $MG "select count(*) from jsonb_array_elements(public.academy_my_overview() -> 'juniors') j where j ->> 'id' = '$JG'")/$(q "select status || '/' || public.academy_age(joined_age, joined_season, now()) from public.academy_riders where id='$JG'")" "0/departed/20"
 
 echo "== 5. released junior: trained up to the release, never after"
 MR=$(mkmgr elite 1); JR=$(mkjunior $MR $((CUR-3)))

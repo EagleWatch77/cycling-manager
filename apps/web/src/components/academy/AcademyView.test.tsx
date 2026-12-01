@@ -5,7 +5,7 @@
 import '../BikeCard.setup';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AcademyView } from './AcademyView';
-import { demoAcademy, demoRaces } from '@/lib/academy/demo';
+import { demoAcademy, demoDepartures, demoRaces } from '@/lib/academy/demo';
 import { academyErrorCode } from '@/lib/academy/model';
 import { attributesOf, daysLeft, revealGroups, sparklinePoints } from '@/lib/academy/view';
 import sk from '@/i18n/messages/sk.json';
@@ -14,7 +14,7 @@ let pass = 0, fail = 0;
 const check = (n: string, c: boolean, d = '') => { if (c) { pass++; console.log('  PASS ', n); } else { fail++; console.log('  FAIL ', n, d); } };
 const t = ((k: string, v?: Record<string, string | number>) => ((sk as Record<string, string>)[k] ?? k).replace(/\{(\w+)\}/g, (_: string, n: string) => String(v?.[n] ?? ''))) as never;
 const now = new Date('2026-11-30T12:00:00Z');
-const render = (data: Parameters<typeof AcademyView>[0]['data'], demo = false, races?: Parameters<typeof AcademyView>[0]['races']) => renderToStaticMarkup(<AcademyView data={data} races={races} t={t} locale="sk" now={now} demo={demo} />);
+const render = (data: Parameters<typeof AcademyView>[0]['data'], demo = false, races?: Parameters<typeof AcademyView>[0]['races'], departures?: Parameters<typeof AcademyView>[0]['departures']) => renderToStaticMarkup(<AcademyView data={data} races={races} departures={departures} t={t} locale="sk" now={now} demo={demo} />);
 const count = (html: string, s: string) => html.split(s).length - 1;
 
 // states
@@ -60,11 +60,30 @@ check('flag OFF: "not open yet", nothing else', (() => { const h = render({ enab
   const d = demoAcademy(now, 1);
   const h = render(d, true, demoRaces(now));
   check('races section: upcoming Tour with the number of starting juniors and two results', h.includes('Juniorské preteky') && h.includes('Coastal Tour') && h.includes('Danube Tour') && h.includes('Highlands Tour'), h.slice(0, 0));
-  check('result shows place of N, status and +2 experience', h.includes('2. miesto z 5') && h.includes('1. miesto z 4') && h.includes('Dokončil') && h.includes('+2 skúseností'));
+  check('final result shows the overall place, status and +2 experience', h.includes('2. miesto z 5') && h.includes('Dokončil') && h.includes('+2 skúseností'));
+  check('final result shows the stage places with the stage profile', h.includes('E1') && h.includes('rovinatá') && h.includes('horská') && h.includes('kopcovitá'));
+  check('a Tour that still waits for other starters shows NO place, only the explanation', h.includes('Čakáme na ostatných účastníkov Tour (3)') && count(h, 'miesto z') === 1, String(count(h, 'miesto z')));
   check('rule text says: real juniors only, no computer-controlled riders', h.includes('žiadni počítačoví jazdci'));
   check('no races section without juniors, or when the races are unavailable', !render({ ...(d as Extract<typeof d, { enabled: true }>), juniors: [], occupied: 0 }, true, demoRaces(now)).includes('Juniorské preteky') && !render(d, true, { enabled: false }).includes('Juniorské preteky'));
   check('empty results: explanation instead of an empty list', render(d, true, { enabled: true, upcoming: [], results: [] }).includes('Zatiaľ žiadne výsledky'));
   check('no hidden values in the results markup', !/potential|trainab|professional|aptitude/i.test(h.slice(h.indexOf('Juniorské preteky'))));
+}
+
+// stage 6: successor, departure, departed juniors
+{
+  const d = demoAcademy(now, 2);
+  const h = render(d, true, demoRaces(now), demoDepartures(now, 2));
+  check('every junior shows when he must leave and at what age', count(h, 'Povinný odchod:') === 3 && h.includes('pri dovŕšení 21 rokov') && h.includes('pri dovŕšení 20 rokov'));
+  check('the successor has a badge and the cancel button; the others get "make successor"', h.includes('>Nástupca<') && count(h, '>Zrušiť nástupníctvo<') === 1 && count(h, '>Určiť za nástupcu<') === 2);
+  check('the successor above the category limit is explained (trains, no longer races)', h.includes('trénuje ako nástupca, ale už nepreteká'));
+  check('non-successors are told they could stay a year longer as the successor', count(h, 'Ako nástupca môže zostať o rok dlhšie') === 2);
+  check('departed juniors: waiting for the market, not deleted, no price anywhere', h.includes('Odišli z akadémie') && h.includes('Adam Kováč') && h.includes('Čaká na prestupový trh') && h.includes('žiadna pokuta') && !/€|EUR|cena|price/i.test(h.slice(h.indexOf('Odišli z akadémie'))));
+  check('note: at most one planned successor, automatic replacement not active', h.includes('najviac jedného naplánovaného nástupcu') && h.includes('zatiaľ nie je aktívne'));
+  const none = render(d, true, demoRaces(now), { enabled: false });
+  check('without departure data the page still works (no buttons, no section)', !none.includes('Určiť za nástupcu') && !none.includes('Odišli z akadémie') && none.includes('Luca Moretti'));
+  const rookie = demoAcademy(now, 3);
+  const hr = render(rookie, true, demoRaces(now), demoDepartures(now, 3));
+  check('Rookie with juniors: successor buttons and departed list remain available', hr.includes('Existujúci juniori ostávajú') && hr.includes('Odišli z akadémie') && hr.includes('Určiť za nástupcu'));
 }
 
 // helpers

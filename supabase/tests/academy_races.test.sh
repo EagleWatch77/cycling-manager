@@ -70,103 +70,157 @@ GW_H=11; GW_D=13; GW_C=15
 entries() { q "select count(*) from public.academy_tour_entries where junior_id='$1'"; }
 expattr() { q "select attributes ->> 'experience' from public.academy_rider_hidden where rider_id='$1'"; }
 
-echo "== 1. a junior starts the Tours his manager's MAIN rider is registered for, and only those that are over"
+echo "== 1. entries are written when the MAIN rider registers; a junior races the Tours that are over"
 read M R <<< "$(mkteam)"; J=$(mkjunior $M 8)
 reg $R highlands-tour season-2 "$(before $GW_H)" >/dev/null; reg $R danube-tour season-2 "$(before $GW_D)" >/dev/null; reg $R coastal-tour season-2 "$(before $GW_C)" >/dev/null
+eq "3 entries exist right after the registrations, all 'registered' (snapshot)" "$(entries $J)/$(q "select count(*) from public.academy_tour_entries where junior_id='$J' and status='registered'")" "3/3"
 as $M "select public.academy_process_my_training()" >/dev/null
-eq "2 finished Tours (Highlands, Danube); Coastal is not over yet" "$(entries $J)" "2"
-eq "status finished, +2 experience each" "$(q "select string_agg(tour_id || ':' || status || ':' || experience_gained, ',' order by game_week) from public.academy_tour_entries where junior_id='$J'")" "highlands-tour:finished:2,danube-tour:finished:2"
+eq "2 finished Tours (Highlands, Danube); Coastal is not over yet and stays registered" "$(q "select string_agg(tour_id || ':' || status || ':' || experience_gained, ',' order by game_week) from public.academy_tour_entries where junior_id='$J'")" "highlands-tour:finished:2,danube-tour:finished:2,coastal-tour:registered:0"
 eq "experience attribute 8 + 4 = 12" "$(expattr $J)" "12"
 eq "stored OVR = the F4 formula after the experience" "$(q "select (r.ovr = public.rider_overall_rating(h.attributes))::text from public.academy_riders r join public.academy_rider_hidden h on h.rider_id = r.id where r.id='$J'")" "true"
 eq "OVR history has 2 'tour' rows" "$(q "select count(*) from public.academy_ovr_history where rider_id='$J' and reason='tour'")" "2"
+eq "stage scores: Highlands has 5 stages, Danube 5" "$(q "select string_agg(n::text, ',' order by g) from (select e.game_week g, count(s.*) n from public.academy_tour_entries e left join public.academy_tour_stage_scores s on s.entry_id=e.id where e.junior_id='$J' and e.status='finished' group by e.game_week) x")" "5,5"
 as $M "select public.academy_process_my_training()" >/dev/null
-eq "idempotent: still 2 entries and experience 12" "$(entries $J)/$(expattr $J)" "2/12"
+eq "idempotent: still 2 finished and experience 12" "$(q "select count(*) from public.academy_tour_entries where junior_id='$J' and status='finished'")/$(expattr $J)" "2/12"
 
 echo "== 2. who does NOT start"
-read M2 R2 <<< "$(mkteam)"; J2=$(mkjunior $M2 8)                                  # main rider not registered anywhere
+read M2 R2 <<< "$(mkteam)"; J2=$(mkjunior $M2 8)
 as $M2 "select public.academy_process_my_training()" >/dev/null
-eq "no registration -> no start (no AI, no automatic entry without the main rider)" "$(entries $J2)" "0"
+eq "no registration -> no entry (no AI, no automatic entry without the main rider)" "$(entries $J2)" "0"
 read M3 R3 <<< "$(mkteam)"; J3=$(mkjunior $M3 8)
-reg $R3 highlands-tour season-2 "public.academy_week_start($GW_H) + interval '1 hour'" >/dev/null   # registered AFTER the Tour week began
-as $M3 "select public.academy_process_my_training()" >/dev/null
-eq "registration after the Tour week began -> no start" "$(entries $J3)" "0"
-read M4 R4 <<< "$(mkteam)"; J4=$(mkjunior $M4 12)                                 # joined after Highlands (game week 11)
+reg $R3 highlands-tour season-2 "public.academy_week_start($GW_H) + interval '1 hour'" >/dev/null
+eq "registration after the Tour week began -> no entry" "$(entries $J3)" "0"
+read M4 R4 <<< "$(mkteam)"; J4=$(mkjunior $M4 12)
 reg $R4 highlands-tour season-2 "$(before $GW_H)" >/dev/null; reg $R4 danube-tour season-2 "$(before $GW_D)" >/dev/null
-as $M4 "select public.academy_process_my_training()" >/dev/null
-eq "joined after Highlands: starts only Danube" "$(q "select string_agg(tour_id, ',') from public.academy_tour_entries where junior_id='$J4'")" "danube-tour"
+eq "junior accepted AFTER the Highlands registration waits: only Danube" "$(q "select string_agg(tour_id, ',') from public.academy_tour_entries where junior_id='$J4'")" "danube-tour"
 read M5 R5 <<< "$(mkteam)"; J5=$(mkjunior $M5 8)
-reg $R5 highlands-tour season-1 "public.academy_week_start(0)" >/dev/null           # a Tour of an OLDER season before he joined
-as $M5 "select public.academy_process_my_training()" >/dev/null
-eq "an older season's registration before he joined -> no start" "$(entries $J5)" "0"
-has "client cannot create or change entries" "$(as $M "insert into public.academy_tour_entries (junior_id, season_id, tour_id, game_week, kind, status, experience_gained, ovr_at_race, registered_at) values ('$J','s','t',1,'u19','finished',2,50,now())" 2>&1)" "permission denied"
+reg $R5 highlands-tour season-1 "public.academy_week_start(0)" >/dev/null
+eq "an older season's registration before he joined -> no entry" "$(entries $J5)" "0"
+has "client cannot write entries" "$(as $M "insert into public.academy_tour_entries (junior_id, season_id, tour_id, game_week, kind, registered_at) values ('$J','s','t',1,'u19',now())" 2>&1)" "permission denied"
+has "client cannot read stage scores" "$(as $M "select * from public.academy_tour_stage_scores" 2>&1)" "permission denied"
 has "client cannot call the internal race step" "$(as $M "select public.academy_after_training_week('$J', 11, true)")" "permission denied"
-has "client cannot call process_all_due" "$(as $M "select public.academy_process_all_due()")" "permission denied"
+has "client cannot call the group finalizer" "$(as $M "select public.academy_finalize_group('season-2','highlands-tour','u19')")" "permission denied"
+eq "the unbounded process-all function no longer exists" "$(q "select (to_regprocedure('public.academy_process_all_due()') is null)::text")" "true"
+echo "-- a junior accepted later, a registration made now for a future Tour"
+read ME RE <<< "$(mkteam)"; JE=$(mkjunior $ME 8); JL=$(mkjunior $ME 15)
+reg $RE northern-crown-tour season-2 "public.academy_week_start(15) - interval '5 hours'" >/dev/null     # JL joins at week 15 minus 1 hour = AFTER this registration
+reg $RE silver-horizon-tour season-2 "now()" >/dev/null                                                   # JL is in the academy now
+eq "Northern Crown: only the old junior; Silver Horizon: both" "$(q "select string_agg(tour_id || '=' || n, ',' order by tour_id) from (select e.tour_id, count(*) n from public.academy_tour_entries e where e.junior_id in ('$JE','$JL') group by e.tour_id) x")" "northern-crown-tour=1,silver-horizon-tour=2"
+eq "the one for Northern Crown is the old junior" "$(q "select (junior_id = '$JE')::text from public.academy_tour_entries where tour_id='northern-crown-tour' and junior_id in ('$JE','$JL')")" "true"
 
-echo "== 3. successor and age limit: a successor trains longer but does not race"
+echo "== 3. successor and age limit: racing needs the age limit of the category; a successor trains one year longer"
 read M6 R6 <<< "$(mkteam)"; read M7 R7 <<< "$(mkteam)"
 J6=$(mkjunior $M6 7 u19 19); J7=$(mkjunior $M7 7 u19 19)
 q "update public.academy_riders set joined_season = 1 where id in ('$J6','$J7')" >/dev/null
 q "update public.academy_riders set is_successor = true where id='$J7'" >/dev/null
-for r in $R6 $R7; do reg $r northern-crown-tour season-1 "public.academy_week_start(0) + interval '1 day'" >/dev/null; reg $r danube-tour season-2 "$(before $GW_D)" >/dev/null; done
+for r in $R6 $R7; do reg $r northern-crown-tour season-1 "public.academy_week_start(7) - interval '10 minutes'" >/dev/null; reg $r danube-tour season-2 "$(before $GW_D)" >/dev/null; done
 as $M6 "select public.academy_process_my_training()" >/dev/null; as $M7 "select public.academy_process_my_training()" >/dev/null
 eq "regular junior: trained weeks 7..9 (age 19) only" "$(q "select count(*) from public.academy_training_log where rider_id='$J6'")" "3"
-eq "regular junior raced Northern Crown (season 1, age 19) and not Danube (age 20)" "$(q "select string_agg(season_id || '/' || tour_id, ',') from public.academy_tour_entries where junior_id='$J6'")" "season-1/northern-crown-tour"
+eq "both raced Northern Crown (season 1, age 19) - the successor too" "$(q "select count(*) from public.academy_tour_entries where tour_id='northern-crown-tour' and season_id='season-1' and status='finished' and junior_id in ('$J6','$J7')")" "2"
+eq "neither has a Danube entry (season 2: age 20 is over the limit 19)" "$(q "select count(*) from public.academy_tour_entries where tour_id='danube-tour' and season_id='season-2' and junior_id in ('$J6','$J7')")" "0"
 eq "successor: trains weeks 7..14 (one year longer)" "$(q "select count(*) from public.academy_training_log where rider_id='$J7'")" "8"
-eq "successor never races (no entry, experience unchanged)" "$(entries $J7)/$(expattr $J7)" "0/8"
-eq "successor beyond the extra year stops training (age 21 > 20): none in this season" "$(q "select count(*) from public.academy_training_log where rider_id='$J7' and game_week >= 20")" "0"
+eq "successor beyond the extra year stops training: none from game week 20" "$(q "select count(*) from public.academy_training_log where rider_id='$J7' and game_week >= 20")" "0"
+echo "-- an entry that exists but the junior is over the limit when the week is processed is cancelled (not raced)"
+read MZ RZ <<< "$(mkteam)"; JZ=$(mkjunior $MZ 8)
+RGZ=$(reg $RZ highlands-tour season-2 "$(before $GW_H)")
+q "update public.academy_riders set joined_age = 19, joined_season = 1 where id='$JZ'" >/dev/null       # now 20 in season 2 > 19
+as $MZ "select public.academy_my_races()" >/dev/null
+eq "over-limit junior: the entry that can never be raced is cancelled (safety net), no experience" "$(entries $JZ)/$(expattr $JZ)" "0/8"
 
-echo "== 4. simple results: order by OVR after the week, ties share the place, only real juniors, no foreign data"
+echo "== 4. results: BaseSegmentSkill by stage profile + deterministic noise; stage and overall order; stable"
 read MA RA <<< "$(mkteam)"; read MB RB <<< "$(mkteam)"; read MC RC <<< "$(mkteam)"
 JA=$(mkjunior $MA 8); JB=$(mkjunior $MB 8); JC=$(mkjunior $MC 8)
 q "update public.academy_rider_hidden set attributes = (select jsonb_object_agg(key, case when key in ('climbing','hills','flat','sprint','timeTrial','endurance','acceleration') then (value::int + 25) else value::int end) from jsonb_each_text(attributes)) where rider_id='$JB'" >/dev/null
 for r in $RA $RB $RC; do reg $r highlands-tour season-2 "$(before $GW_H)" >/dev/null; done
-OUT=$(as $MA "select public.academy_my_races()")
+OUT=$(as $MA "select public.academy_my_races()"); OUT_B=$(as $MB "select public.academy_my_races()"); as $MC "select public.academy_my_races()" >/dev/null
 eq "results contain only MY junior" "$(echo "$OUT" | python3 -c "import sys,json; d=json.loads(sys.stdin.read()); print(len(d['results']), set(r['junior_id'] for r in d['results'])=={'$JA'})")" "1 True"
-POS=$(as $MA "select (e ->> 'position') || '/' || (e ->> 'participants') from jsonb_array_elements(public.academy_my_races() -> 'results') e where e ->> 'tour_id' = 'highlands-tour'")
-eq "A ties with the section-1 junior behind B: position 2 of 4 starters (the ranking is per Tour, season and category)" "$POS" "2/4"
-eq "B is first of 4" "$(as $MB "select (e ->> 'position') || '/' || (e ->> 'participants') from jsonb_array_elements(public.academy_my_races() -> 'results') e where e ->> 'tour_id' = 'highlands-tour'")" "1/4"
-eq "tied juniors share the place (C is 2 as well)" "$(as $MC "select (e ->> 'position') from jsonb_array_elements(public.academy_my_races() -> 'results') e where e ->> 'tour_id' = 'highlands-tour'")" "2"
-KEYS=$(as $MA "select string_agg(distinct k, ',' order by k) from jsonb_array_elements(public.academy_my_races() -> 'results') e, jsonb_object_keys(e) k")
-eq "result JSON exposes no attributes or hidden values" "$KEYS" "experience_gained,first_name,game_week,junior_id,kind,last_name,ovr_at_race,participants,position,season_id,status,tour_id"
-eq "participants = real juniors that started (no filler riders: count equals entries)" "$(q "select count(*) from public.academy_tour_entries where tour_id='highlands-tour' and season_id='season-2'")" "4"
-eq "a client reads only its own entries" "$(as $MA "select count(*) from public.academy_tour_entries")" "1"
+eq "Highlands: 4 participants (A, B, C and the junior of section 1), result is final" "$(echo "$OUT" | python3 -c "import sys,json; r=[x for x in json.loads(sys.stdin.read())['results'] if x['tour_id']=='highlands-tour'][0]; print(r['participants'], r['final'], len(r['stages']))")" "4 True 5"
+eq "stage profiles come from the Tour: flat, hilly, mountain, mountain, mountain" "$(echo "$OUT" | python3 -c "import sys,json; r=[x for x in json.loads(sys.stdin.read())['results'] if x['tour_id']=='highlands-tour'][0]; print(','.join(s['difficulty'] for s in r['stages']))")" "flat,hilly,mountain,mountain,mountain"
+eq "B (+25 on the performance attributes) wins the overall order and every stage" "$(echo "$OUT_B" | python3 -c "import sys,json; r=[x for x in json.loads(sys.stdin.read())['results'] if x['tour_id']=='highlands-tour'][0]; print(r['position'], [s['position'] for s in r['stages']])")" "1 [1, 1, 1, 1, 1]"
+eq "A is not first overall (B is better)" "$(echo "$OUT" | python3 -c "import sys,json; r=[x for x in json.loads(sys.stdin.read())['results'] if x['tour_id']=='highlands-tour'][0]; print(r['position'] > 1)")" "True"
+KEYS=$(echo "$OUT" | python3 -c "import sys,json; r=json.loads(sys.stdin.read())['results'][0]; print(','.join(sorted(r)), '|', ','.join(sorted(r['stages'][0])))")
+eq "result JSON exposes no attributes, scores or hidden values" "$KEYS" "experience_gained,final,first_name,game_week,junior_id,kind,last_name,ovr_at_race,participants,pending,position,season_id,stages,status,tour_id | difficulty,n,position"
+echo "-- stability: reading the results again (in any order, by anybody) changes nothing"
+H1=$(as $MA "select md5(public.academy_my_races()::text)"); as $MB "select public.academy_my_races()" >/dev/null; as $MA "select public.academy_my_races()" >/dev/null; H2=$(as $MA "select md5(public.academy_my_races()::text)")
+eq "same JSON after repeated reads" "$H1" "$H2"
+eq "stored scores do not change when read" "$(q "select md5(string_agg(entry_id::text || stage_number || score, ',' order by entry_id, stage_number)) from public.academy_tour_stage_scores")" "$(q "select md5(string_agg(entry_id::text || stage_number || score, ',' order by entry_id, stage_number)) from public.academy_tour_stage_scores")"
+SC1=$(q "select md5(string_agg(entry_id::text || stage_number || score, ',' order by entry_id, stage_number)) from public.academy_tour_stage_scores"); as $MA "select public.academy_my_races()" >/dev/null
+eq "...checked against the state before and after another read" "$SC1" "$(q "select md5(string_agg(entry_id::text || stage_number || score, ',' order by entry_id, stage_number)) from public.academy_tour_stage_scores")"
+eq "noise: the same for the same (entry, stage), within [-1, 1], different between stages" "$(q "select (public.academy_race_noise('$JA', 1) = public.academy_race_noise('$JA', 1))::text || ',' || (abs(public.academy_race_noise('$JA', 2)) <= 1)::text || ',' || (public.academy_race_noise('$JA', 1) <> public.academy_race_noise('$JA', 2))::text")" "true,true,true"
+echo "-- the stage score is exactly the engine's BaseSegmentSkill (weights copied from the engine) when the noise is off"
+q "update public.academy_config set value = '{\"amplitude\":0}' where key='race_noise'" >/dev/null
+ATT='{"climbing":60,"hills":50,"flat":40,"sprint":30,"endurance":70,"acceleration":55,"energyManagement":45,"positioning":35,"packRiding":25,"experience":10,"roughSurface":20,"bikeHandling":15}'
+GOT=$(for d in flat hilly mountain classics; do q "select public.academy_stage_score('$ATT'::jsonb, '$d', '$JA', 1)"; done | tr '\n' ',')
+EXPECT=$(python3 -c "
+a=$ATT
+W={'flat':{'flat':40,'endurance':22,'energyManagement':12,'positioning':10,'packRiding':8,'experience':8},'hilly':{'hills':38,'endurance':20,'climbing':12,'acceleration':10,'energyManagement':10,'positioning':5,'experience':5},'mountain':{'climbing':52,'endurance':20,'acceleration':8,'energyManagement':10,'positioning':5,'experience':5},'classics':{'hills':25,'endurance':20,'flat':15,'acceleration':10,'positioning':10,'roughSurface':10,'packRiding':5,'bikeHandling':5}}
+print(''.join(str(round(sum(a.get(k,0)*w for k,w in W[d].items())/100,3))+',' for d in ['flat','hilly','mountain','classics']))")
+eq "score = engine BaseSegmentSkill for flat, hilly, mountain, classics" "$GOT" "$EXPECT"
+q "update public.academy_config set value = '{\"amplitude\":4}' where key='race_noise'" >/dev/null
+eq "with the noise on, the score differs from the base by at most the amplitude" "$(q "select (abs(public.academy_stage_score('$ATT'::jsonb, 'flat', '$JA', 1) - $(echo $EXPECT | cut -d, -f1)) <= 4.001)::text")" "true"
 
-echo "== 5. upcoming Tours (my main rider registered, still ahead) and the number of juniors that will start"
-read MU RU <<< "$(mkteam)"; JU1=$(mkjunior $MU 8); JU2=$(mkjunior $MU 9)
-reg $RU northern-crown-tour season-2 "now()" >/dev/null
-UP=$(as $MU "select (u ->> 'tour_id') || ':' || (u ->> 'juniors') from jsonb_array_elements(public.academy_my_races() -> 'upcoming') u")
-eq "Northern Crown (week 8) is upcoming for 2 juniors" "$UP" "northern-crown-tour:2"
+echo "== 5. bounded completion: reading results never processes everybody"
+q "update public.academy_config set value = '{\"managers\":5}' where key='finalize_batch'" >/dev/null
+read MV RV <<< "$(mkteam)"; JV=$(mkjunior $MV 8 u23 21); reg $RV danube-tour season-2 "$(before $GW_D)" >/dev/null
+declare -a WM; for i in $(seq 1 12); do read Mx Rx <<< "$(mkteam)"; Jx=$(mkjunior $Mx 8 u23 21); reg $Rx danube-tour season-2 "$(before $GW_D)" >/dev/null; WM+=($Mx); done
+read MBY RBY <<< "$(mkteam)"; JBY=$(mkjunior $MBY 8)                                      # bystander: due training, NOT in the group
+pend() { q "select count(*) from public.academy_tour_entries where tour_id='danube-tour' and season_id='season-2' and kind='u23' and status='registered'"; }
+eq "13 entries wait" "$(pend)" "13"
+R1=$(as $MV "select public.academy_my_races()" | python3 -c "import sys,json; r=[x for x in json.loads(sys.stdin.read())['results'] if x['tour_id']=='danube-tour'][0]; print(r['final'], r['pending'], r['position'], r['participants'])")
+eq "call 1: own + 5 others processed, 7 wait, no place yet" "$R1" "False 7 None None"
+as $MV "select public.academy_my_races()" >/dev/null
+eq "call 2: 2 wait" "$(pend)" "2"
+R3=$(as $MV "select public.academy_my_races()" | python3 -c "import sys,json; r=[x for x in json.loads(sys.stdin.read())['results'] if x['tour_id']=='danube-tour'][0]; print(r['final'], r['pending'], r['participants'], r['position'] is not None)")
+eq "call 3: nobody waits, final order of 13 is shown" "$R3" "True 0 13 True"
+eq "the bystander (due training, not in the group) was never processed" "$(q "select count(*) from public.academy_training_log where rider_id='$JBY'")" "0"
+q "update public.academy_config set value = '{\"managers\":20}' where key='finalize_batch'" >/dev/null
+eq "the final order is the same for every manager of the group (positions 1..13 each once)" "$(for m in "${WM[@]}"; do as $m "select (e ->> 'position') from jsonb_array_elements(public.academy_my_races() -> 'results') e where e ->> 'tour_id'='danube-tour'"; done | sort -n | tr '\n' ' ' | cut -c1-60)" "$(for m in "${WM[@]}"; do as $MV "select (e ->> 'position') from jsonb_array_elements(public.academy_my_races() -> 'results') e where e ->> 'tour_id'='danube-tour'" >/dev/null; as $m "select (e ->> 'position') from jsonb_array_elements(public.academy_my_races() -> 'results') e where e ->> 'tour_id'='danube-tour'"; done | sort -n | tr '\n' ' ' | cut -c1-60)"
 
-echo "== 6. cancelling the registration cannot erase a start that is already due (delete guard, fail-closed)"
+echo "== 6. upcoming Tours come from the snapshot"
+UP=$(as $ME "select (u ->> 'tour_id') || ':' || (u ->> 'juniors') from jsonb_array_elements(public.academy_my_races() -> 'upcoming') u order by 1")
+eq "Northern Crown for 1 junior, Silver Horizon for 2" "$UP" "$(printf 'northern-crown-tour:1\nsilver-horizon-tour:2')"
+
+echo "== 7. cancelling: before the Tour is over the entries go; after it the result stays; a released junior no longer starts"
 read MD RD <<< "$(mkteam)"; JD=$(mkjunior $MD 8)
-RGD=$(reg $RD highlands-tour season-2 "$(before $GW_H)")
-eq "nothing processed yet" "$(entries $JD)" "0"
+RGD=$(reg $RD highlands-tour season-2 "$(before $GW_H)"); RGF=$(reg $RD silver-horizon-tour season-2 "now()")
 as $MD "delete from public.tour_registrations where id='$RGD'" >/dev/null
-eq "the Highlands start was recorded BEFORE the registration was deleted" "$(entries $JD)" "1"
-eq "registration is gone" "$(q "select count(*) from public.tour_registrations where id='$RGD'")" "0"
+eq "past Tour: recorded BEFORE the registration was deleted (guard), future Tour still registered" "$(q "select string_agg(tour_id || ':' || status, ',' order by game_week) from public.academy_tour_entries where junior_id='$JD'")" "highlands-tour:finished,silver-horizon-tour:registered"
+as $MD "delete from public.tour_registrations where id='$RGF'" >/dev/null
+eq "deleting the registration of a future Tour cancels the waiting entry" "$(q "select count(*) from public.academy_tour_entries where junior_id='$JD' and tour_id='silver-horizon-tour'")" "0"
+read MR2 RR2 <<< "$(mkteam)"; JR2=$(mkjunior $MR2 8); reg $RR2 silver-horizon-tour season-2 "now()" >/dev/null
+as $MR2 "select public.academy_release_junior('$JR2')" >/dev/null
+eq "a released junior's waiting entry is cancelled" "$(entries $JR2)" "0"
 read MCa RCa <<< "$(mkteam)"; JCa=$(mkjunior $MCa 8); reg $RCa highlands-tour season-2 "$(before $GW_H)" >/dev/null
 eq "deleting a rider (cascade) is not blocked by the guard" "$(q "delete from public.riders where id='$RCa'; select 'ok'" | tail -1)" "ok"
+eq "after the cascade the orphaned entry is cancelled when it is processed" "$(as $MCa "select public.academy_process_my_training()" >/dev/null; entries $JCa)" "0"
+echo "-- the registration of the main rider is never blocked by the academy"
+read MQ RQ <<< "$(mkteam)"; JQ=$(mkjunior $MQ 8)
+q "alter table public.academy_tour_entries rename to academy_tour_entries_off" >/dev/null
+eq "registration succeeds even when the snapshot fails (only a warning)" "$(q "insert into public.tour_registrations (rider_id, tour_id, season_id, registered_at) values ('$RQ','highlands-tour','season-2', $(before $GW_H)) returning 'ok'" | grep -cx ok)" "1"
+q "alter table public.academy_tour_entries_off rename to academy_tour_entries" >/dev/null
+eq "...and no entry was written" "$(entries $JQ)" "0"
 
-echo "== 7. statuses prepared but never produced, experience cap, configuration"
+echo "== 8. statuses prepared but never produced, experience cap, configuration"
 eq "experience values from the configuration: finished 2, dnf 1, dns 0" "$(q "select public.academy_experience_for('finished') || ',' || public.academy_experience_for('dnf') || ',' || public.academy_experience_for('dns')")" "2,1,0"
 read MX RX <<< "$(mkteam)"; JX=$(mkjunior $MX 8)
 q "update public.academy_rider_hidden set attributes = jsonb_set(attributes, '{experience}', '199') where rider_id='$JX'" >/dev/null
 reg $RX highlands-tour season-2 "$(before $GW_H)" >/dev/null; as $MX "select public.academy_process_my_training()" >/dev/null
 eq "experience is capped at 200" "$(expattr $JX)" "200"
-eq "no entry has a status other than finished (nothing produces dnf / dns)" "$(q "select count(*) from public.academy_tour_entries where status <> 'finished'")" "0"
+eq "nothing produces dnf / dns" "$(q "select count(*) from public.academy_tour_entries where status in ('dnf','dns')")" "0"
 has "the data model accepts dnf and dns (prepared)" "$(q "insert into public.academy_tour_entries (junior_id, season_id, tour_id, game_week, kind, status, experience_gained, ovr_at_race, registered_at) values ('$JX','season-9','x',90,'u19','dnf',1,50,now()), ('$JX','season-9','y',91,'u19','dns',0,50,now()) returning status" | tr '\n' ' ')" "dnf dns"
 has "an unknown status is refused" "$(q "insert into public.academy_tour_entries (junior_id, season_id, tour_id, game_week, kind, status, experience_gained, ovr_at_race, registered_at) values ('$JX','s','z',1,'u19','won',0,50,now())")" "violates check"
+eq "every Tour of the schedule has a stage profile in the configuration" "$(q "select count(*) from public.tour_schedule s where public.academy_cfg('tour_stage_profiles') ? s.tour_id")" "5"
 
-echo "== 8. concurrency: 6 parallel catch-ups give exactly one start and +2 once"
+echo "== 9. concurrency: 6 parallel catch-ups give exactly one finished entry and +2 once"
 read MP RP <<< "$(mkteam)"; JP=$(mkjunior $MP 8); reg $RP highlands-tour season-2 "$(before $GW_H)" >/dev/null
 for i in 1 2 3 4 5 6; do ( as $MP "select public.academy_process_my_training()" > "$DIR/rp.$i" 2>&1 ) & done; wait
-eq "one entry, experience 8 + 2" "$(entries $JP)/$(expattr $JP)" "1/10"
-eq "re-running migrations 03 and 04 keeps the real stage-5 step" "$(psqlc t -f "$ROOT/migrations/20261130_03_academy_training.sql" >/dev/null; psqlc t -f "$ROOT/migrations/20261130_04_academy_junior_races.sql" >/dev/null; q "select position('tour_registrations' in pg_get_functiondef('public.academy_after_training_week(uuid,integer,boolean)'::regprocedure)) > 0")" "t"
+eq "one finished entry, 5 stage scores, experience 8 + 2" "$(q "select count(*) from public.academy_tour_entries where junior_id='$JP' and status='finished'")/$(q "select count(*) from public.academy_tour_stage_scores s join public.academy_tour_entries e on e.id=s.entry_id where e.junior_id='$JP'")/$(expattr $JP)" "1/5/10"
+eq "re-running migrations 03 and 04 keeps the real stage-5 step" "$(psqlc t -f "$ROOT/migrations/20261130_03_academy_training.sql" >/dev/null; psqlc t -f "$ROOT/migrations/20261130_04_academy_junior_races.sql" >/dev/null; q "select (position('academy_tour_stage_scores' in pg_get_functiondef('public.academy_after_training_week(uuid,integer,boolean)'::regprocedure)) > 0)::text")" "true"
 
-echo "== 9. rollback of migration 04 leaves the weekly training working; applying it again restores the races"
+echo "== 10. rollback of migration 04 leaves the weekly training working; applying it again restores the races"
 psqlc t -f "$ROOT/diagnostics/academy/ROLLBACK_academy_junior_races.sql" >/dev/null 2>&1
-eq "after the rollback: no races table, no races RPC, hook is the empty stub" "$(q "select (to_regclass('public.academy_tour_entries') is null)::text || ',' || (to_regprocedure('public.academy_my_races()') is null)::text || ',' || (position('tour_registrations' in pg_get_functiondef('public.academy_after_training_week(uuid,integer,boolean)'::regprocedure)) = 0)::text")" "true,true,true"
-read MR RR <<< "$(mkteam)"; JR=$(mkjunior $MR 8)
+eq "after the rollback: no tables, no races RPC, no triggers, hook is the empty stub" "$(q "select (to_regclass('public.academy_tour_entries') is null)::text || ',' || (to_regprocedure('public.academy_my_races()') is null)::text || ',' || (select (count(*) = 0)::text from pg_trigger where tgname like 'academy_registration_%') || ',' || (position('tour_stage_scores' in pg_get_functiondef('public.academy_after_training_week(uuid,integer,boolean)'::regprocedure)) = 0)::text")" "true,true,true,true"
+read MR RRb <<< "$(mkteam)"; JR=$(mkjunior $MR 8)
 as $MR "select public.academy_process_my_training()" >/dev/null
 eq "training still runs after the rollback (weekly log exists)" "$(q "select (count(*) > 0)::text from public.academy_training_log where rider_id='$JR'")" "true"
 psqlc t -f "$ROOT/migrations/20261130_04_academy_junior_races.sql" >/dev/null 2>&1

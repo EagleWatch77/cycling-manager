@@ -1,5 +1,5 @@
 /** Clearly labelled SAMPLE data for the design check (?demo=1 / ?demo=2, development builds only). Fictional names, no database. */
-import type { AcademyJunior, AcademyOverview, AcademyRaces } from './model';
+import type { AcademyDepartures, AcademyJunior, AcademyOverview, AcademyRaces } from './model';
 
 const day = 86_400_000;
 const perf = { climbing: 52, hills: 49, flat: 47, sprint: 38, timeTrial: 45, endurance: 51, acceleration: 44 };
@@ -35,15 +35,32 @@ export function demoAcademy(now: Date, variant: 1 | 2 | 3 = 1): AcademyOverview 
   };
 }
 
-/** Sample Tour results for the design check (fictional, matches the demo juniors). */
+/** Sample Tour results for the design check (fictional, matches the demo juniors): one final Tour, one Tour still waiting for other starters. */
 export function demoRaces(now: Date): AcademyRaces {
   const day = 86_400_000;
+  const stages = (pos: number[]) => (['flat', 'hilly', 'mountain', 'mountain', 'mountain'] as const).map((difficulty, i) => ({ n: i + 1, difficulty, position: pos[i] }));
   return {
     enabled: true,
     upcoming: [{ tour_id: 'coastal-tour', week_number: 6, starts_at: new Date(now.getTime() + 6 * day).toISOString(), juniors: 2 }],
     results: [
-      { junior_id: 'demo-2', first_name: 'Luca', last_name: 'Moretti', kind: 'u19', season_id: 'season-2', tour_id: 'danube-tour', game_week: 13, status: 'finished', experience_gained: 2, ovr_at_race: 58, position: 2, participants: 5 },
-      { junior_id: 'demo-2', first_name: 'Luca', last_name: 'Moretti', kind: 'u19', season_id: 'season-2', tour_id: 'highlands-tour', game_week: 11, status: 'finished', experience_gained: 2, ovr_at_race: 56, position: 1, participants: 4 },
+      { junior_id: 'demo-2', first_name: 'Luca', last_name: 'Moretti', kind: 'u19', season_id: 'season-2', tour_id: 'danube-tour', game_week: 13, status: 'finished', experience_gained: 2, ovr_at_race: 58, final: false, pending: 3, position: null, participants: null, stages: stages([0, 0, 0, 0, 0].map(() => null as unknown as number)).map((s) => ({ ...s, position: null })) },
+      { junior_id: 'demo-2', first_name: 'Luca', last_name: 'Moretti', kind: 'u19', season_id: 'season-2', tour_id: 'highlands-tour', game_week: 11, status: 'finished', experience_gained: 2, ovr_at_race: 56, final: true, pending: 0, position: 2, participants: 5, stages: stages([3, 2, 1, 2, 2]) },
     ],
+  };
+}
+
+/** Sample departure data: the planned successor, a departed junior waiting for the market. */
+export function demoDepartures(now: Date, variant: 1 | 2 | 3 = 1): AcademyDepartures {
+  const d = demoAcademy(now, variant);
+  if (!d.enabled) return { enabled: false };
+  const year = 365 * 86_400_000;
+  return {
+    enabled: true, successor_id: variant >= 2 ? 'demo-3' : null,
+    juniors: d.juniors.map((j) => ({
+      junior_id: j.id, is_successor: variant >= 2 && j.id === 'demo-3', leaves_age: j.age >= 19 ? 21 : 20,
+      leaves_at: new Date(now.getTime() + (j.age >= 19 ? 40 : 110) * 86_400_000).toISOString(), leaves_at_as_successor: new Date(now.getTime() + (j.age >= 19 ? 40 : 110) * 86_400_000 + year).toISOString(),
+      over_category_limit: j.age >= 19 && variant >= 2 && j.id === 'demo-3',
+    })),
+    departed: [{ junior_id: 'demo-x', first_name: 'Adam', last_name: 'Kováč', country_iso2: 'SK', country_name: 'Slovakia', kind: 'u19', age: 20, ovr: 61, left_at: new Date(now.getTime() - 20 * 86_400_000).toISOString(), reason: 'age', market_state: 'awaiting_market' }],
   };
 }

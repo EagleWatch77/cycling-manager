@@ -19,7 +19,7 @@ do $guard$ begin
   if to_regclass('public.academy_riders') is null then raise exception 'run 20261130_02_academy_foundation.sql first'; end if;
 end $guard$;
 
--- a designated successor (stage 6) may keep TRAINING one year longer than the category limit, but may no longer RACE (stage 5). The flag is set by stage 6.
+-- a designated successor (stage 6) may keep training and racing one year longer than the category limit (successor_extra_years) while the age limit allows; the flag is set by stage 6.
 alter table public.academy_riders add column if not exists is_successor boolean not null default false;
 
 create table if not exists public.academy_training_progress (
@@ -153,6 +153,21 @@ do $stub$ begin
   end if;
 end $stub$;
 
+-- hook point of stage 6 (age departure): same placeholder rule as above, migration 05 replaces it.
+do $stub2$ begin
+  if to_regprocedure('public.academy_after_due_junior(uuid)') is null then
+    execute $f$
+      create function public.academy_after_due_junior(p_junior uuid)
+      returns void language plpgsql security definer set search_path = public as $b$
+      begin
+        return;
+      end;
+      $b$
+    $f$;
+    revoke all on function public.academy_after_due_junior(uuid) from public, anon, authenticated;
+  end if;
+end $stub2$;
+
 -- every due training of ONE manager, oldest first, idempotent (the log primary key) and serialised per manager.
 create or replace function public.academy_process_due(p_manager uuid)
 returns int
@@ -169,6 +184,7 @@ begin
     v_max := (public.academy_cfg('max_age') ->> j.kind)::int;
     v_extra := case when j.is_successor then (public.academy_cfg('successor_extra_years'))::int else 0 end;
     v_first := public.game_week_index(j.accepted_at) + 1;           -- the first game week that starts after he joined
+    v_first := greatest(v_first, coalesce((select max(game_week) from public.academy_training_log where rider_id = j.id), -1) + 1);   -- weeks are trained in order, so never walk the whole history again
     v_last := v_current - 1;                                        -- the last COMPLETED game week
     for w in v_first .. v_last loop
       v_age := public.academy_age(j.joined_age, j.joined_season, public.academy_week_start(w));
@@ -176,9 +192,10 @@ begin
       if exists (select 1 from public.academy_training_log where rider_id = j.id and game_week = w) then continue; end if;
       perform public.academy_train_week(j.id, w, v_level, v_trainer);
       v_n := v_n + 1;
-      -- junior races of that game week (stage 5); only juniors inside the category limit and NOT a successor may race
-      perform public.academy_after_training_week(j.id, w, v_age <= v_max and not j.is_successor);
+      -- junior races of that game week (stage 5); only a junior inside the age limit of his category may race (a successor too, until he passes it)
+      perform public.academy_after_training_week(j.id, w, v_age <= v_max);
     end loop;
+    perform public.academy_after_due_junior(j.id);                      -- stage 6: the mandatory age departure
   end loop;
   return v_n;
 end;

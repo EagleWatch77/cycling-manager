@@ -74,6 +74,24 @@ res(area, chk, status, detail, ord) as (
   union all select 'stav', 'migrácia 02 (základ akadémie)', 'INFO', case when to_regclass('public.academy_config') is null then 'ešte nespustená' else 'UŽ SPUSTENÁ' end, 51
   union all select 'stav', 'migrácia 03 (tréning akadémie)', 'INFO', case when to_regclass('public.academy_training_log') is null then 'ešte nespustená' else 'UŽ SPUSTENÁ' end, 52
   union all select 'stav', 'migrácia 04 (juniorské preteky)', 'INFO', case when to_regclass('public.academy_tour_entries') is null then 'ešte nespustená' else 'UŽ SPUSTENÁ' end, 53
+  union all select 'stav', 'migrácia 05 (odchod a nástupca)', 'INFO', case when to_regprocedure('public.academy_set_successor(uuid)') is null then 'ešte nespustená' else 'UŽ SPUSTENÁ' end, 56
+  -- E2. prerequisites of stage 5 (races) and stage 6 (departure)
+  union all select 'preteky', 'tour_registrations: jednostĺpcový unique/PK index na id (cudzí kľúč migrácie 04)',
+    case when to_regclass('public.tour_registrations') is null then 'FAIL' when exists (select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+        where i.indrelid = to_regclass('public.tour_registrations') and i.indisunique and i.indnatts = 1 and a.attname = 'id') then 'OK' else 'FAIL' end, 'migrácia 04 odkazuje na tour_registrations(id)', 110
+  union all select 'preteky', 'tour_registrations.registered_at, rider_id, tour_id, season_id',
+    case when (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'tour_registrations' and column_name in ('registered_at','rider_id','tour_id','season_id')) = 4 then 'OK' else 'FAIL' end, 'snímka juniorov sa robí pri vložení registrácie', 111
+  union all select 'preteky', 'riders.player_id (hlavný jazdec patrí manažérovi)', case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'riders' and column_name = 'player_id') then 'OK' else 'FAIL' end, '', 112
+  union all select 'preteky', 'tour_schedule: každá Tour najviac raz a známa (profil etáp je v konfigurácii pre 5 Tour)',
+    case when to_regclass('public.tour_schedule') is null then 'FAIL'
+         when (xpath('/row/c/text()', query_to_xml('select count(*) c from (select tour_id from public.tour_schedule group by 1 having count(*) > 1) x', false, true, '')))[1]::text::int > 0 then 'FAIL'
+         when (xpath('/row/c/text()', query_to_xml('select count(*) c from public.tour_schedule where tour_id not in (''danube-tour'',''coastal-tour'',''highlands-tour'',''northern-crown-tour'',''silver-horizon-tour'')', false, true, '')))[1]::text::int > 0 then 'WARN' else 'OK' end,
+    case when to_regclass('public.tour_schedule') is null then 'tabuľka chýba' else 'tour_id: ' || coalesce((xpath('/row/c/text()', query_to_xml('select string_agg(tour_id || ''@'' || week_number, '', '' order by week_number) c from public.tour_schedule', false, true, '')))[1]::text, '(žiadne)') end, 113
+  union all select 'preteky', 'existujúce triggery na tour_registrations (migrácia 04 pridá dva vlastné)', 'INFO',
+    case when to_regclass('public.tour_registrations') is null then '?' else coalesce((select string_agg(tgname, ', ' order by tgname) from pg_trigger where tgrelid = to_regclass('public.tour_registrations') and not tgisinternal), '(žiadne)') end, 114
+  union all select 'preteky', 'existujúce registrácie na Tour (pred migráciou 04 nemajú snímku juniorov; juniori ešte neexistujú)', 'INFO', coalesce((select n::text from cnt where tbl = 'tour_registrations'), '?'), 115
+  union all select 'preteky', 'manažéri s viacerými jazdcami (snímka platí pre registráciu ktoréhokoľvek jazdca manažéra)', 'INFO',
+    case when to_regclass('public.riders') is null then '?' else (xpath('/row/c/text()', query_to_xml('select count(*) c from (select player_id from public.riders group by 1 having count(*) > 1) x', false, true, '')))[1]::text end, 116
   union all select 'stav', 'hook process_manager_events_before_change', 'INFO',
     case when to_regprocedure('public.process_manager_events_before_change(uuid)') is null then 'neexistuje (vznikne v migrácii 01)'
          when position('academy_process_due' in pg_get_functiondef(to_regprocedure('public.process_manager_events_before_change(uuid)'))) > 0 then 'skutočný hook (migrácia 03)' else 'prázdny zástupca (migrácia 01)' end, 54
@@ -99,9 +117,9 @@ res(area, chk, status, detail, ord) as (
       'v2_active=' || ((select info from cal)::jsonb ->> 'v2_active') || '; týždne Tour: ' ||
       coalesce((select string_agg(value, ',' order by value::int) from jsonb_each_text((select info from cal)::jsonb -> 'tours')), '(žiadne)') ||
       case when (select info from cal)::jsonb -> 'v2_active' <> 'true'::jsonb then '  → kalendár V2 NIE JE aktívny; akadémia ho nepotrebuje na migrácie, ale juniorské preteky (etapa 5) sa riadia týmito týždňami' else '' end end, 71
-  union all select 'kalendár', 'začiatok sezóny 1', 'INFO', coalesce((select (info::jsonb ->> 'season_one_start') from cal), '?') || '  (herný týždeň teraz: ' || coalesce((select public.game_week_index(now())::text where to_regprocedure('public.game_week_index(timestamptz)') is not null), '?') || ')', 72
+  union all select 'kalendár', 'začiatok sezóny 1', 'INFO', coalesce((select (info::jsonb ->> 'season_one_start') from cal), '?') || '  (herný týždeň teraz: ' || coalesce(case when to_regprocedure('public.game_week_index(timestamptz)') is null then null else (xpath('/row/c/text()', query_to_xml('select public.game_week_index(now())::text c', false, true, '')))[1]::text end, '?') || ')', 72
   -- H. switches and data
-  union all select 'prepínače', 'Development V2 zapnutý', 'INFO', coalesce((select public.development_model_enabled()::text where to_regprocedure('public.development_model_enabled()') is not null), '?'), 80
+  union all select 'prepínače', 'Development V2 zapnutý', 'INFO', coalesce(case when to_regprocedure('public.development_model_enabled()') is null then null else (xpath('/row/c/text()', query_to_xml('select public.development_model_enabled()::text c', false, true, '')))[1]::text end, '?'), 80
   union all select 'dáta', 'hráči podľa ligy', 'INFO', case when to_regclass('public.profiles') is null then '?' else
     (xpath('/row/c/text()', query_to_xml('select coalesce(string_agg(coalesce(league, ''NULL'') || ''×'' || n, '', '' order by league), ''(žiadne)'') c from (select league, count(*) n from public.profiles group by 1) x', false, true, '')))[1]::text end, 90
   union all select 'dáta', 'nespracované tréningové plány (applied_at is null)', 'INFO', case when to_regclass('public.training_plans') is null then '?' else

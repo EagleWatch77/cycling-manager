@@ -130,4 +130,4 @@ Order for Sponzori: backup -> diagnostics -> `20261122_01` -> `_02` -> `_03` -> 
 
 
 ## 2026-11-30 batch – Mládežnícka akadémia (NOT RUN anywhere except the isolated test database)
-Run in order, each file in full: `20261130_01_facility_scale_15.sql`, `20261130_02_academy_foundation.sql`, `20261130_03_academy_training.sql`, `20261130_04_academy_junior_races.sql`. Exact procedure: `docs/akademia/AKADEMIA_NASADENIE.md`. Rollbacks: `supabase/diagnostics/academy/`.
+Run in order, each file in full: `20261130_01_facility_scale_15.sql`, `20261130_02_academy_foundation.sql`, `20261130_03_academy_training.sql`, `20261130_04_academy_junior_races.sql`, `20261130_05_academy_departure.sql`. Exact procedure: `docs/akademia/AKADEMIA_NASADENIE.md`. Rollbacks: `supabase/diagnostics/academy/`.

@@ -8,9 +8,9 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { TOURS } from '@/data/tours';
-import type { AcademyJunior, AcademyOffer, AcademyOverview, AcademyRaces } from '@/lib/academy/model';
+import type { AcademyDepartures, AcademyJunior, AcademyJuniorDeparture, AcademyOffer, AcademyOverview, AcademyRaces } from '@/lib/academy/model';
 import { attributesOf, revealGroups, sparklinePoints, type RevealGroup } from '@/lib/academy/view';
-import { OfferActions, ReleaseButton, type ActionLabels } from './AcademyActions';
+import { OfferActions, ReleaseButton, SuccessorButton, type ActionLabels } from './AcademyActions';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -65,12 +65,12 @@ function GroupBlock({ group, junior, t, locale, now }: { group: RevealGroup; jun
   );
 }
 
-function JuniorCard({ junior, t, locale, now, demo, labels }: { junior: AcademyJunior; t: T; locale: Locale; now: Date; demo: boolean; labels: ActionLabels }) {
+function JuniorCard({ junior, departure, hasSuccessor, t, locale, now, demo, labels }: { junior: AcademyJunior; departure?: AcademyJuniorDeparture; hasSuccessor: boolean; t: T; locale: Locale; now: Date; demo: boolean; labels: ActionLabels }) {
   const name = `${junior.first_name} ${junior.surname}`;
   const groups = revealGroups(junior, now);
   return (
     <SectionCard icon="rider" title={<span className="flex items-center gap-2 normal-case"><CountryFlag iso2={junior.country_iso2} name={junior.country_name} />{name}</span>}
-      action={<StatusBadge label={junior.kind.toUpperCase()} tone="teal" />}>
+      action={<span className="flex items-center gap-1.5">{departure?.is_successor && <StatusBadge label={t('academy.successorBadge')} tone="warn" />}<StatusBadge label={junior.kind.toUpperCase()} tone="teal" /></span>}>
       <div className="min-w-0 space-y-3 p-3.5">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <div><p className="text-2xs uppercase tracking-wide text-navy-muted">{t('academy.age')}</p><p className="text-lg font-bold tabular-nums text-navy">{junior.age}</p></div>
@@ -78,8 +78,18 @@ function JuniorCard({ junior, t, locale, now, demo, labels }: { junior: AcademyJ
           <div className="min-w-0"><p className="text-2xs uppercase tracking-wide text-navy-muted">{t('academy.ovrHistory')}</p><OvrLine junior={junior} /></div>
           <p className="ml-auto text-xs font-semibold text-teal-dark">{t('academy.stayDay', { n: junior.days_in_academy + 1 })}</p>
         </div>
+        {departure && (
+          <div className="space-y-0.5 rounded-lg bg-surface px-2.5 py-2 text-2xs text-navy-soft">
+            <p className="font-semibold text-navy">{t('academy.leavesAt', { date: dateOnly(departure.leaves_at, locale), age: departure.leaves_age })}</p>
+            {!departure.is_successor && <p>{t('academy.leavesAtSuccessor', { date: dateOnly(departure.leaves_at_as_successor, locale) })}</p>}
+            {departure.over_category_limit && <p className="font-semibold text-warn">{t('academy.overLimitNote')}</p>}
+          </div>
+        )}
         <div className="space-y-2">{groups.map((g) => <GroupBlock key={g.id} group={g} junior={junior} t={t} locale={locale} now={now} />)}</div>
-        <div className="flex justify-end"><ReleaseButton riderId={junior.id} name={name} demo={demo} labels={labels} /></div>
+        <div className="flex flex-wrap justify-end gap-2">
+          {departure && <SuccessorButton riderId={junior.id} name={name} isSuccessor={departure.is_successor} hasOther={hasSuccessor && !departure.is_successor} demo={demo} labels={labels} />}
+          <ReleaseButton riderId={junior.id} name={name} demo={demo} labels={labels} />
+        </div>
       </div>
     </SectionCard>
   );
@@ -126,11 +136,26 @@ function RacesSection({ races, t, locale }: { races: AcademyRaces; t: T; locale:
           ? <EmptyState compact icon="trophy" title={t('academy.racesNoneTitle')} text={t('academy.racesNoneText')} />
           : <ul className="space-y-1" aria-label={t('academy.racesResults')}>
               {races.results.map((r) => (
-                <li key={`${r.junior_id}-${r.season_id}-${r.tour_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-surface px-2.5 py-2 text-xs text-navy">
-                  <span className="min-w-0 flex-1 font-semibold">{r.first_name} {r.last_name} · {tourName(r.tour_id)}</span>
-                  <span className="tabular-nums">{t('academy.racesPlace', { pos: r.position, of: r.participants })}</span>
-                  <StatusBadge label={t(`academy.raceStatus.${r.status}`)} tone="teal" />
-                  <span className="font-semibold tabular-nums text-teal-dark">{t('academy.racesExperience', { n: r.experience_gained })}</span>
+                <li key={`${r.junior_id}-${r.season_id}-${r.tour_id}`} className="space-y-1.5 rounded-lg bg-surface px-2.5 py-2 text-xs text-navy">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                    <span className="min-w-0 flex-1 font-semibold">{r.first_name} {r.last_name} · {tourName(r.tour_id)}</span>
+                    {r.final && r.position !== null && r.participants !== null
+                      ? <span className="tabular-nums"><span className="text-navy-muted">{t('academy.racesOverall')}: </span>{t('academy.racesPlace', { pos: r.position, of: r.participants })}</span>
+                      : null}
+                    <StatusBadge label={t(`academy.raceStatus.${r.status}`)} tone="teal" />
+                    <span className="font-semibold tabular-nums text-teal-dark">{t('academy.racesExperience', { n: r.experience_gained })}</span>
+                  </div>
+                  {r.final
+                    ? r.stages.length > 0 && (
+                        <ul className="flex flex-wrap gap-1" aria-label={t('academy.racesStages')}>
+                          {r.stages.map((st) => (
+                            <li key={st.n} title={t(`academy.stageDifficulty.${st.difficulty}`)} className="rounded bg-card px-1.5 py-0.5 text-2xs tabular-nums text-navy-soft">
+                              {t('academy.racesStageLabel', { n: st.n })} <span className="font-bold text-navy">{st.position}.</span> <span className="text-navy-muted">{t(`academy.stageDifficulty.${st.difficulty}`)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    : <p className="text-2xs italic text-navy-muted">{t('academy.racesPending', { n: r.pending })}</p>}
                 </li>
               ))}
             </ul>}
@@ -140,7 +165,28 @@ function RacesSection({ races, t, locale }: { races: AcademyRaces; t: T; locale:
   );
 }
 
-export function AcademyView({ data, races = { enabled: false }, t, locale, now, demo = false }: { data: AcademyOverview; races?: AcademyRaces; t: T; locale: Locale; now: Date; demo?: boolean }) {
+/** Juniors that left because of the age limit: they wait for the (future) transfer market. Not deleted, no place taken, no penalty. */
+function DepartedSection({ departures, t, locale }: { departures: AcademyDepartures; t: T; locale: Locale }) {
+  if (!departures.enabled || departures.departed.length === 0) return null;
+  return (
+    <SectionCard icon="team" title={t('academy.departedTitle')}>
+      <div className="min-w-0 space-y-2 p-3.5">
+        <p className="text-2xs text-navy-soft">{t('academy.departedText')}</p>
+        <ul className="space-y-1">
+          {departures.departed.map((d) => (
+            <li key={d.junior_id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-surface px-2.5 py-2 text-xs text-navy">
+              <span className="flex min-w-0 flex-1 items-center gap-2 font-semibold"><CountryFlag iso2={d.country_iso2} name={d.country_name} />{d.first_name} {d.last_name}</span>
+              <span className="text-navy-soft">{t('academy.departedRow', { age: d.age, ovr: d.ovr, date: dateOnly(d.left_at, locale) })}</span>
+              <StatusBadge label={t('academy.marketWaiting')} tone="gray" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </SectionCard>
+  );
+}
+
+export function AcademyView({ data, races = { enabled: false }, departures = { enabled: false }, t, locale, now, demo = false }: { data: AcademyOverview; races?: AcademyRaces; departures?: AcademyDepartures; t: T; locale: Locale; now: Date; demo?: boolean }) {
   const header = <PageHeader icon={<Icon name="sprout" className="h-5 w-5" />} title={t('academy.title')} subtitle={t('academy.subtitle')} />;
   if (!data.enabled) {
     return <div className="min-w-0 space-y-4">{header}<EmptyState icon="sprout" title={t('academy.disabledTitle')} text={t('academy.disabledText')} /></div>;
@@ -150,6 +196,7 @@ export function AcademyView({ data, races = { enabled: false }, t, locale, now, 
   const labels: ActionLabels = {
     accept: t('academy.accept'), reject: t('academy.reject'), release: t('academy.release'), confirm: t('academy.confirm'), cancel: t('academy.cancel'), working: t('academy.working'),
     rejectTitle: t('academy.rejectTitle'), rejectText: t('academy.rejectText'), releaseTitle: t('academy.releaseTitle'), releaseText: t('academy.releaseText'), fullHint: t('academy.fullHint'),
+    setSuccessor: t('academy.setSuccessor'), clearSuccessor: t('academy.clearSuccessor'), successorSetTitle: t('academy.successorSetTitle'), successorSetText: t('academy.successorSetText'), successorReplaceText: t('academy.successorReplaceText'), successorClearTitle: t('academy.successorClearTitle'), successorClearText: t('academy.successorClearText'),
     errors: { full: t('academy.err.full'), expired: t('academy.err.expired'), notOpen: t('academy.err.notOpen'), notAvailable: t('academy.err.notAvailable'), generic: t('academy.err.generic') },
   };
   return (
@@ -170,8 +217,10 @@ export function AcademyView({ data, races = { enabled: false }, t, locale, now, 
       <h2 className="text-window uppercase tracking-wide text-teal-dark">{t('academy.juniorsTitle')}</h2>
       {data.juniors.length === 0
         ? unavailable ? <EmptyState icon="lock" title={t('academy.notAvailableTitle')} text={t('academy.notAvailableText')} /> : <EmptyState icon="rider" title={t('academy.noJuniorsTitle')} text={t('academy.noJuniorsText')} />
-        : <div className="grid min-w-0 gap-3 xl:grid-cols-2">{data.juniors.map((j) => <JuniorCard key={j.id} junior={j} t={t} locale={locale} now={now} demo={demo} labels={labels} />)}</div>}
+        : <div className="grid min-w-0 gap-3 xl:grid-cols-2">{data.juniors.map((j) => <JuniorCard key={j.id} junior={j} departure={departures.enabled ? departures.juniors.find((d) => d.junior_id === j.id) : undefined} hasSuccessor={departures.enabled && departures.successor_id !== null} t={t} locale={locale} now={now} demo={demo} labels={labels} />)}</div>}
+      {data.juniors.length > 0 && departures.enabled && <p className="text-2xs text-navy-soft">{t('academy.successorNote')}</p>}
       {data.juniors.length > 0 && <RacesSection races={races} t={t} locale={locale} />}
+      <DepartedSection departures={departures} t={t} locale={locale} />
       <p className="text-2xs italic text-navy-muted">{t('academy.testingNote')}</p>
     </div>
   );

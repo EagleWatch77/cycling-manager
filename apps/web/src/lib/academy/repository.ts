@@ -1,6 +1,6 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
-import { academyErrorCode, type AcademyErrorCode, type AcademyOverview, type AcademyRaces } from './model';
+import { academyErrorCode, type AcademyErrorCode, type AcademyOverview, type AcademyRaces, type AcademyDepartures } from './model';
 
 /**
  * Server-side access to the youth academy. EVERY rule lives in the database (security definer RPCs reading auth.uid()); this file only calls them.
@@ -41,6 +41,14 @@ export async function loadAcademyRaces(): Promise<AcademyRaces> {
   return data as AcademyRaces;
 }
 
+/** When the juniors must leave, the planned successor and the departed juniors. Any error = the page still works without this information. */
+export async function loadAcademyDepartures(): Promise<AcademyDepartures> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('academy_my_departures');
+  if (error || !data) { if (error) console.error(`[academy] departures failed: code=${error.code} message=${error.message}`); return { enabled: false }; }
+  return data as AcademyDepartures;
+}
+
 async function call(fn: string, args: Record<string, string>): Promise<AcademyActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc(fn, args);
@@ -49,4 +57,6 @@ async function call(fn: string, args: Record<string, string>): Promise<AcademyAc
 }
 export const acceptOffer = (offerId: string) => call('academy_accept_offer', { p_offer_id: offerId });
 export const rejectOffer = (offerId: string) => call('academy_reject_offer', { p_offer_id: offerId });
+export const setSuccessor = (riderId: string) => call('academy_set_successor', { p_rider_id: riderId });
+export const clearSuccessor = () => call('academy_clear_successor', {});
 export const releaseJunior = (riderId: string) => call('academy_release_junior', { p_rider_id: riderId });

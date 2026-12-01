@@ -80,6 +80,12 @@ export type RevealGroup = keyof typeof REVEAL_DAYS;
 /** Experience from junior Tours (TESTING). Added to the attribute "experience", never above the attribute limit, once per Tour. */
 export const EXPERIENCE_PER_TOUR = { finished: 2, dnf: 1, dns: 0 } as const;
 
+/**
+ * Junior Tour results (TESTING). Stage score = BaseSegmentSkill of the race engine for the stage profile + uniform(-1, 1) * noiseAmplitude, the noise fixed per
+ * (entry, stage); overall = sum of the stage scores. The weights and the stage profiles are copies parity-tested against the engine and data/tours.ts.
+ */
+export const JUNIOR_RACE = { noiseAmplitude: 4, finalizeBatchManagers: 20 } as const;
+
 /** Candidate generator: the SAME configuration as the launch market (launchMarket.ts) and the aptitude profile; the SQL generator reads the copy in academy_config. */
 export const GENERATOR_CONFIG = LAUNCH_MARKET_CONFIG;
 export const APTITUDE = APTITUDE_CONFIG;
