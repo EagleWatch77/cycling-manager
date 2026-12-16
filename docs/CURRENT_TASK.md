@@ -1,4 +1,4 @@
-# CURRENT_TASK (prepísané 2026-12-16, krok A + simulácia trénera)
+# CURRENT_TASK (prepísané 2026-12-16, krok A + simulácie trénera a bicyklov)
 
 **Stav:** schválená je iba **príprava kroku A** (kontrola produkcie + záloha). Vetva `feature/krok-a` nad `origin/main` (`02fd668`), nepushnuté. Žiadna zmena produkcie. Produkčné migrácie, push do `main` a zapnutie funkcií **nie sú schválené**.
 
@@ -17,9 +17,13 @@
 ## Simulácia trénera (hotová, nič nezapojené do hry)
 Výsledky a odporúčanie: `docs/sim-trener/SIMULACIA_TRENER_VYSLEDKY.md` (kód `tools/sim-trener/`). Odporúčanie 20 % (okno 20–25 %); definitívny bonus ešte NIE JE rozhodnutý, `staff_bonus` ostáva neutrálny. Technické nasadenie akadémie a personálu je odložené.
 
+## Bicykle, vybavenie, mechanik (simulácia hotová, nič neimplementované)
+Prehľad: `docs/bicykle-vybavenie/PREHLAD_BICYKLE_A_VYBAVENIE.md`. Simulácia výkonu na reálnom engine, opotrebovania, životnosti, servisu/DNF a mechanika: `docs/sim-bicykel/SIMULACIA_BICYKEL_VYSLEDKY.md` (tabuľky `tabulky.md`, grafy, kód `tools/sim-bicykel/`). Pravidlá a zmeny (zostup, DNF) v DECISIONS S12–S14, otvorené O-033. Odporúčanie: bonus bicykla 3 %, stredná životnosť, auto servis 40 % (Rookie 50 %), mechanik 20/20/35 %. Definitívne hodnoty čakajú na majiteľa.
+
 ## Čaká na majiteľa
+0. Rozhodnúť o parametroch bicykla a mechanika (O-033) a o zostupe (absolútna/pomerná životnosť).
 1. Vykonať krok A podľa `docs/KROK_A_POSTUP.md` a poslať výsledky (commit z Vercelu, zelené 02/03 zálohy, súhrn diagnostík).
 2. Potom výslovne schváliť ďalší krok (B testovací projekt; až potom C produkcia).
 
 ## Nezačaté (zámerne)
-Zapnutie akadémie/personálu, nové bonusy, redizajn Zázemia, Skauting, Bicykle a vybavenie, ekonomika, napojenie pretekového enginu, ďalšie audity.
+Zapnutie akadémie/personálu, nové bonusy, redizajn Zázemia, Skauting, implementácia bicyklov a vybavenia, ekonomika, napojenie pretekového enginu, ďalšie audity.
