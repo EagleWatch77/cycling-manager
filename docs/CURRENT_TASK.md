@@ -17,11 +17,11 @@
 ## Simulácia trénera (hotová, nič nezapojené do hry)
 Výsledky a odporúčanie: `docs/sim-trener/SIMULACIA_TRENER_VYSLEDKY.md` (kód `tools/sim-trener/`). Odporúčanie 20 % (okno 20–25 %); definitívny bonus ešte NIE JE rozhodnutý, `staff_bonus` ostáva neutrálny. Technické nasadenie akadémie a personálu je odložené.
 
-## Bicykle, vybavenie, mechanik (simulácia hotová, nič neimplementované)
-Prehľad: `docs/bicykle-vybavenie/PREHLAD_BICYKLE_A_VYBAVENIE.md`. Simulácia výkonu na reálnom engine, opotrebovania, životnosti, servisu/DNF a mechanika: `docs/sim-bicykel/SIMULACIA_BICYKEL_VYSLEDKY.md` (tabuľky `tabulky.md`, grafy, kód `tools/sim-bicykel/`). Pravidlá a zmeny (zostup, DNF) v DECISIONS S12–S14, otvorené O-033. Odporúčanie: bonus bicykla 3 %, stredná životnosť, auto servis 40 % (Rookie 50 %), mechanik 20/20/35 %. Definitívne hodnoty čakajú na majiteľa.
+## Bicykle, vybavenie, mechanik (simulácie hotové, nič neimplementované)
+Prehľad: `docs/bicykle-vybavenie/PREHLAD_BICYKLE_A_VYBAVENIE.md`. Simulácia v0.2.7 (výkon na reálnom engine, prvé opotrebovanie): `docs/sim-bicykel/SIMULACIA_BICYKEL_VYSLEDKY.md`. Simulácia v0.2.8 (5 Tour/sezóna, schválené ciele životnosti, servis, DNF, mechanik 20/20/35 %): `docs/sim-bicykel/SIMULACIA_BICYKEL_V028_VYSLEDKY.md` (tabuľky `tabulky_v028.md`, kód `tools/sim-bicykel/wear2.ts`). Rozhodnutia DECISIONS S12–S16, otvorené O-033, O-034. Čaká na finálne schválenie parametrov (kapacity životnosti, servis „predikcia“, mechanik, bonus bicykla 3 %).
 
 ## Čaká na majiteľa
-0. Rozhodnúť o parametroch bicykla a mechanika (O-033) a o zostupe (absolútna/pomerná životnosť).
+0. Rozhodnúť o finálnych parametroch bicykla a mechanika (O-033, O-034).
 1. Vykonať krok A podľa `docs/KROK_A_POSTUP.md` a poslať výsledky (commit z Vercelu, zelené 02/03 zálohy, súhrn diagnostík).
 2. Potom výslovne schváliť ďalší krok (B testovací projekt; až potom C produkcia).
 
