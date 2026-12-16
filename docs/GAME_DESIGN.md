@@ -49,7 +49,7 @@ Zdroj: `lib/training/config.ts`. `[KÓD]`
 
 ## 4. Zázemie (Facilities)
 Zdroj: `lib/facilities/config.ts`, jediný kanonický zdroj všetkých efektov. `[KÓD]`
-- 5 zariadení: training, recovery, scouting, technical, teamCenter. Úrovne 1–5.
+- 6 budov v kóde: training, recovery, scouting, technical, teamCenter, academy; stupnica 1–15, stropy líg 3/6/9/12/15, ostatné budovy najviac Team Center + 3. Zastarané „5 zariadení, úrovne 1–5“ nahradené podľa auditu `docs/zazemie/AUDIT_ZAZEMIA_V0210.md` (redizajn zázemia zatiaľ neschválený, všetky čísla sú `BALANCE_PLACEHOLDER`).
 - **Training Center** (finálny model V1): ovplyvňuje iba Performance tréning. Kumulatívny, ale nesčítavaný: každá úroveň odomkne ďalšie vekové pásmo (17–23 / 24–27 / 28–31 / 32+), jazdec dostane iba násobok **svojho** pásma. Príklad z kódu: 20-ročný na L5 dostane presne 1.15.
 - **Technical Center** je iný systém (technické riziko a servis bicykla), nezamieňať s Technical tréningom.
 - Všetky ceny a číselné efekty sú `[PLACEHOLDER]`, ceny čakajú na systém Financie.
@@ -145,3 +145,20 @@ Podrobné ID rozhodnutí: `DECISIONS.md` C-015 až C-021.
 - **Postup/zostup:** vybavenie z nižšej ligy musí umožniť dokončiť Tour aj po postupe (častejší servis a výmeny); pri zostupe sa komponenty nad stropom automaticky znížia na povolenú úroveň, zachová sa percentuálny technický stav aj percentuálna zostávajúca životnosť, bez kompenzácie; pôvodná úroveň sa pri postupe neobnoví.
 - **Mechanik:** od Amateur; skúsenosti 1–100 %; pri 100 %: −20 % technické opotrebovanie, −20 % trvalé opotrebovanie, −35 % rizika porúch; lineárne podľa skúseností. Technické centrum je samostatná téma (technické zázemie), zatiaľ bez schválených bonusov.
 - Čísla (kapacity životnosti, šum, poruchy, koeficienty) sú `[PLACEHOLDER]`: `tools/sim-bicykel/` (`life_cal_bd6.json`). Implementované dnes: iba zobrazenie stavu plášťov, bŕzd a pohonu + servis (C-054).
+
+## 16. Zázemie a personál – návrh po v0.2.11 `[SCHVÁLENÝ RÁMEC 2026-12-16; ČÍSLA PRACOVNÉ; NEIMPLEMENTOVANÉ]`
+Podklady: `docs/zazemie/AUDIT_ZAZEMIA_V0210.md`, `docs/sim-zazemie/REPORT_ZAZEMIE_PERSONAL_V0211.md`.
+- **Schválené:** päť budov (Tímové centrum, Tréningové centrum, Regeneračné centrum, Technické zázemie, Mládežnícka akadémia); Skauting sa z herného návrhu odstraňuje (kód a DB zatiaľ nedotknuté; osud „Premium skautingu“ z §14 a odhadov Rozvoja je otvorený). Každá budova 15 úrovní od 1; ligové maximá 3/6/9/12/15; bonusy rastú plynulo, krivka akadémie ostáva; pri zostupe sa vybudovaná úroveň zachová a účinná sa obmedzí podľa ligy, pri postupe sa účinok obnoví; vyššie úrovne majú vyššie stavebné a prevádzkové náklady, prevádzka z vybudovanej úrovne (čísla až v ekonomike).
+- **Tímové centrum:** Tréningové, Regeneračné a Technické zázemie najviac TC + 3; znižuje prevádzkové náklady ostatných budov; akadémia má nezávislý limit; pravidlá kapacity jazdcov a personálu sa ODSTRAŇUJÚ.
+- **Pracovné maximá (úroveň 15, `BALANCE_PLACEHOLDER`):** Tréningové centrum +25 % pozitívne fyzické prírastky a −30 % prirodzený pokles fyzických atribútov (odporúčané ponechať); Regeneračné centrum +30 % regenerácia energie a +20 % odbúravanie únavy (prehodnotiť po zavedení záťaže z pretekov); Technické zázemie −30 % cena servisu, −40 % čakanie na sprievodné vozidlo, −30 % čas opravy (sprievodné vozidlo je súčasť zázemia, nekupuje sa; neznižuje DNF ani nezvyšuje rýchlosť); akadémia +20 % (schválené), bez kombinácie s Tréningovým centrom hlavného tímu.
+- **Personál:** tréner +20 %, mechanik −20/−20/−35 % (schválené); fyzioterapeut +20 % energia a −20 % vznik únavy, športový riaditeľ (+20 % efektivita taktiky, −10 % zbytočná spotreba energie, −30 % taktická chyba, bez dvojitého započítania), lekár (−30 % riziko zranenia a choroby, −25 % dĺžka liečenia; neovplyvňuje regeneráciu ani tréning) – pracovné; bonusy rastú lineárne so skúsenosťami, neobsadená profesia = 0.
+- **Overenie:** simulácia potvrdila Tréningové centrum 25/30 a trénera (spolu približne aditívne, +4,7 OVR vo veku 27). Regeneračné centrum, fyzioterapeut, Technické zázemie, športový riaditeľ a lekár nie sú v hre overiteľné: v hre chýbajú záťaž z pretekov, model porúch s pretekovým významom, zranenia, choroby a efektivita taktiky.
+
+### 16.1 Rozhranie Zázemia (v0.2.12) `[IMPLEMENTOVANÉ V KÓDE, NENASADENÉ]`
+Stránka Zázemie je jednoduchý manažérsky prehľad bez obrázkov a bannera: hlavný panel Tímového centra, panely Tréning, Regenerácia, Technické zázemie a (podľa pravidiel) Akadémia. Report: `docs/zazemie/REPORT_REDIZAJN_ZAZEMIA_V0212.md`.
+- Hráč vidí iba úrovne svojej ligy (Rookie 1–3, Amateur 1–6, Continental 1–9, Pro 1–12, Elite 1–15); zamknuté úrovne, ich bonusy ani ceny sa nezobrazujú. Interne ostáva 15 úrovní.
+- Pri limite Tímového centra +3 panel vysvetlí, čo treba vylepšiť; pri ligovom maxime hlási „Dosiahnuté maximum ligy". Po zostupe sa rozlišuje vybudovaná a účinná úroveň (o úrovne sa neprichádza).
+- Zobrazené bonusy = `max × podiel krivky` zo spoločného zdroja `lib/facilities/designBonus.ts` (krivka 0/10/20/30/40/50/60/65/70/75/80/85/90/95/100 %). Iba rozvojový bonus akadémie je aktívny; ostatné účinky nesú štítok „Plánované".
+- Zámerne nezobrazené, kým nie je ekonomika: ceny, zmena prevádzkových nákladov, úspora nákladov Tímového centra. Obsadenosť akadémie = počet aktívnych juniorov (maximálna kapacita neexistuje).
+- Staré texty §4 o kapacitách Tímového centra a o Skautingu ako budove sú prekonané (S22).
+

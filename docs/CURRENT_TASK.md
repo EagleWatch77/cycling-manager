@@ -1,4 +1,4 @@
-# CURRENT_TASK (prepísané 2026-12-16, krok A + simulácie trénera a bicyklov)
+# CURRENT_TASK (prepísané 2026-12-16, krok A + simulácie + audit zázemia + návrh zázemia v0.2.11 + rozhranie v0.2.12)
 
 **Stav:** schválená je iba **príprava kroku A** (kontrola produkcie + záloha). Vetva `feature/krok-a` nad `origin/main` (`02fd668`), nepushnuté. Žiadna zmena produkcie. Produkčné migrácie, push do `main` a zapnutie funkcií **nie sú schválené**.
 
@@ -18,12 +18,21 @@
 Výsledky a odporúčanie: `docs/sim-trener/SIMULACIA_TRENER_VYSLEDKY.md` (kód `tools/sim-trener/`). Odporúčanie 20 % (okno 20–25 %); definitívny bonus ešte NIE JE rozhodnutý, `staff_bonus` ostáva neutrálny. Technické nasadenie akadémie a personálu je odložené.
 
 ## Bicykle, vybavenie, mechanik – NÁVRH UZAVRETÝ (nič neimplementované)
-Schválené 2026-12-16: DECISIONS S17–S20, `GAME_DESIGN.md` §15. Záverečná tabuľka parametrov a výsledky: `docs/sim-bicykel/ZAVER_NAVRHU_BICYKLE_A_MECHANIK_V029.md` (podklady v0.2.7, v0.2.8, v0.2.9; kód `tools/sim-bicykel/`). Ceny neurčené (ekonomika príde zvlášť). Implementácia až po výslovnom schválení. Ďalšia téma: **technické zázemie** (vrátane Technického centra, ktoré sa so mechanikom nesimulovalo).
+DECISIONS S17–S21, `GAME_DESIGN.md` §15, `docs/sim-bicykel/ZAVER_NAVRHU_BICYKLE_A_MECHANIK_V029.md`. Potvrdené: koeficient bŕzd pri zjazdoch 6, manuálna výmena aj medzi etapami, predvolená hranica auto-servisu 80 % + predikčná ochrana.
+
+## Audit zázemia v0.2.10 – HOTOVÝ (iba audit)
+`docs/zazemie/AUDIT_ZAZEMIA_V0210.md` (+ screenshoty, obrázky budov).
+
+## Finalizácia návrhu zázemia a personálu v0.2.11 – HOTOVÁ (iba návrh a simulácie, nič neimplementované)
+Report: `docs/sim-zazemie/REPORT_ZAZEMIE_PERSONAL_V0211.md`; tabuľky, grafy, dáta v `docs/sim-zazemie/`; skripty `tools/sim-zazemie/`. Zapísané: DECISIONS S22–S24, A-02; `GAME_DESIGN.md` §16. Odporúčanie: TC 25/30 ponechať; RC a fyzioterapeuta prekalibrovať až po zavedení záťaže z pretekov; Technické zázemie nezvyšovať; riaditeľ a lekár nie sú overiteľné.
+
+## Redizajn rozhrania Zázemia v0.2.12 – HOTOVÝ v kóde (lokálny commit, nenasadené)
+Nové panely bez obrázkov, ligové zobrazenie úrovní, potvrdzovacie okno, odstránený Skauting z navigácie a Zázemia (`/scouting` presmeruje). Report, snímky: `docs/zazemie/REPORT_REDIZAJN_ZAZEMIA_V0212.md`, `docs/zazemie/snimky_v0212/`. Testy: 80/80 súborov, typecheck, i18n (7 jazykov), build OK. DECISIONS S25, A-03; `GAME_DESIGN.md` §16.1. Nič nepushnuté, žiadne migrácie.
 
 ## Čaká na majiteľa
-0. Prejsť na technické zázemie (návrh bicyklov a mechanika je uzavretý).
-1. Vykonať krok A podľa `docs/KROK_A_POSTUP.md` a poslať výsledky (commit z Vercelu, zelené 02/03 zálohy, súhrn diagnostík).
-2. Potom výslovne schváliť ďalší krok (B testovací projekt; až potom C produkcia).
+0. Skontrolovať v0.2.12 (snímky + report) a rozhodnúť otvorené otázky z jeho §5.
+1. Rozhodnúť otvorené otázky z reportu v0.2.11 (kap. 10): osud Premium skautingu, prenos únavy z Tour do tréningu, náklady po zostupe, krivka úrovní, model porúch, zranenia/choroby/taktické chyby.
+2. Vykonať krok A podľa `docs/KROK_A_POSTUP.md` a poslať výsledky; potom výslovne schváliť krok B (testovací projekt).
 
 ## Nezačaté (zámerne)
-Zapnutie akadémie/personálu, nové bonusy, redizajn Zázemia, Skauting, implementácia bicyklov a vybavenia, ekonomika, napojenie pretekového enginu, ďalšie audity.
+Napojenie nových bonusov zázemia do hry, databázové odstránenie Skautingu, ceny, zapnutie akadémie/personálu, implementácia bicyklov a vybavenia, ekonomika, napojenie pretekového enginu.

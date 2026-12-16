@@ -2,7 +2,7 @@ import type { LeagueId } from './leagues';
 
 export type NavItemId =
   | 'home' | 'rider' | 'races' | 'calendar' | 'rankings'
-  | 'team' | 'scouting' | 'transfers' | 'staff' | 'finance' | 'sponsors' | 'facilities' | 'settings'
+  | 'team' | 'transfers' | 'staff' | 'finance' | 'sponsors' | 'facilities' | 'settings'
   | 'academyHome' | 'academyJuniors' | 'academyRaces' | 'academyCalendar' | 'academyTalents';
 
 export interface NavItem {
@@ -32,7 +32,6 @@ export const PRIMARY_NAV: readonly NavItem[] = [
 
 export const SECONDARY_NAV: readonly NavItem[] = [
   { id: 'team', href: '/team', labelKey: 'nav.team', icon: 'team', availableIn: TEAM_LEAGUES },
-  { id: 'scouting', href: '/scouting', labelKey: 'nav.scouting', icon: 'search', availableIn: TEAM_LEAGUES },
   // Trh jazdcov (Transfer Market) — unlike the other team-era sections,
   // this is available from Rookie onward: a market to browse/sign riders
   // makes sense even before a player has a multi-rider team, and Rookie is

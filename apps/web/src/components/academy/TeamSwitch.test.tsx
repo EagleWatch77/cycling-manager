@@ -27,7 +27,8 @@ console.log('-- main menu: unchanged, NO academy item');
   const h = nav('main');
   check('main menu has no "Mládežnícka akadémia" / "Akadémia" item and no /academy link', !h.includes('Mládežnícka akadémia') && !h.includes('>Akadémia<') && !links(h).some((l) => l.startsWith('/academy')));
   check('main menu items: Domov, Jazdec, Preteky, Kalendár, Rebríčky', ['/dashboard', '/rider', '/races', '/calendar', '/rankings'].every((l) => links(h).includes(l)));
-  check('team and career items: Tím, Skauting, Trh jazdcov, Personál, Financie, Sponzori, Zázemie', ['/team', '/scouting', '/transfers', '/staff', '/finance', '/sponsors', '/facilities'].every((l) => links(h).includes(l)));
+  check('team and career items: Tím, Trh jazdcov, Personál, Financie, Sponzori, Zázemie', ['/team', '/transfers', '/staff', '/finance', '/sponsors', '/facilities'].every((l) => links(h).includes(l)));
+  check('Skauting is not in the navigation any more (department abolished, v0.2.12)', !links(h).includes('/scouting'));
   check('navigation data: no academy id in PRIMARY / SECONDARY', ![...PRIMARY_NAV, ...SECONDARY_NAV].some((i) => i.href.startsWith('/academy') || i.id.toLowerCase().includes('academy')));
   check('main menu is identical for Rookie (no academy anywhere)', !nav('main', 'rookie').includes('/academy'));
 }
