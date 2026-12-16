@@ -27,7 +27,7 @@ const REL: Record<(typeof C)[number], Record<Terr, number>> = {
   frame:      { FLAT: 1.0, HILLY: 1.0, MOUNTAIN: 1.0, DESCENT: 1.3, CLASSICS: 1.5 },
   wheels:     { FLAT: 1.0, HILLY: 1.0, MOUNTAIN: 1.0, DESCENT: 1.5, CLASSICS: 1.6 },
   tires:      { FLAT: 1.0, HILLY: 1.1, MOUNTAIN: 1.0, DESCENT: 3.0, CLASSICS: 1.8 },
-  brakes:     { FLAT: 0.4, HILLY: 0.8, MOUNTAIN: 1.0, DESCENT: 8.0, CLASSICS: 0.8 },
+  brakes:     { FLAT: 0.4, HILLY: 0.8, MOUNTAIN: 1.0, DESCENT: Number(process.env.BRAKE_DESC ?? 8), CLASSICS: 0.8 },
   drivetrain: { FLAT: 1.0, HILLY: 1.3, MOUNTAIN: 1.8, DESCENT: 0.2, CLASSICS: 1.3 },
 };
 /** EXPERIMENT: skladba etapy z terénov podľa označenia obtiažnosti v dátach Tour (poradie v etape). */
@@ -61,6 +61,8 @@ export interface Cfg {
   policy: 'none' | 'pretour' | 'stage' | 'auto' | 'predict';
   predM?: number;                           // rezerva politiky 'predict' (servis, ak opotrebovanie + očakávané opotrebovanie nasledujúcej etapy × predM ≥ 100 %)
   replMargin?: number;                      // rezerva pri výmene pred Tour (1,1 = starostlivý manažér; 1,0 bez rezervy; 0,5 nedbalý)
+  midReplace?: boolean;                     // ručná výmena kusu MEDZI ETAPAMI, ak zostávajúca životnosť < midMargin × očakávaná spotreba nasledujúcej etapy (iba očakávaná hodnota, bez budúceho šumu)
+  midMargin?: number;
   steady?: boolean;                         // true = komponenty začínajú v náhodnom veku (ustálený stav); false = všetko nové
   theta?: number;                           // hranica opotrebovania (%) pre automatický servis
   mech?: { t: number; p: number; f: number; expFixed?: number; c0?: number }; // max bonusy pri 100 % skúseností; expFixed = pevné skúsenosti, inak skutočný rast
@@ -88,7 +90,7 @@ let CAPPTS: number[][] = C.map((c, ci) => LEAGUE_ORDER.map((lg, i) => {
 }));
 /** kalibrácia kapacity: súbor life_cal.json (vytvára calib2.ts) prepíše body kapacity tak, aby SKUTOČNÝ priemerný vek kusu pri pravidle výmeny s rezervou zodpovedal cieľom */
 export const setCapPts = (p: number[][]) => { CAPPTS = p; capCache.length = 0; };
-try { const f = join(process.cwd(), '../../tools/sim-bicykel/life_cal.json'); if (existsSync(f)) CAPPTS = JSON.parse(readFileSync(f, 'utf8')).caps; } catch { /* bez kalibrácie */ }
+try { const f = join(process.cwd(), '../../tools/sim-bicykel/' + (process.env.LIFE_CAL ?? 'life_cal.json')); if (existsSync(f)) CAPPTS = JSON.parse(readFileSync(f, 'utf8')).caps; } catch { /* bez kalibrácie */ }
 export const getCapPts = () => CAPPTS;
 /** PODLAHA kapacity: kus úrovne L musí zvládnuť najnáročnejšiu Tour „primeranej“ ligy (najnižšia liga, ktorej strop je ≥ L) s rezervou 20 % (šum ±10 % + rezerva pri výmene). */
 export const FLOOR_RESERVE = 1.2;
@@ -137,7 +139,7 @@ export function simulate(cfg: Cfg) {
   })();
   const sc = SCALE.map((s, i) => (i === 0 ? frameScale : s));
   const out = {
-    managerSeasons: 0, toursAttempted: 0, toursFinished: 0, dnf: 0, dnfWear: 0, dnfLife: 0, failures: 0, timeLostSec: 0,
+    replMid: 0, managerSeasons: 0, toursAttempted: 0, toursFinished: 0, dnf: 0, dnfWear: 0, dnfLife: 0, failures: 0, timeLostSec: 0,
     services: [0, 0, 0, 0, 0], serviceVisits: 0, replacements: [0, 0, 0, 0, 0],
     maxWearEnd: 0, wearEndSum: [0, 0, 0, 0, 0], wearEndN: 0, stagesRidden: 0,
     lifeStages: [0, 0, 0, 0, 0], lifeStagesN: [0, 0, 0, 0, 0], lifeToursSum: [0, 0, 0, 0, 0], lifeTourN: [0, 0, 0, 0, 0], lifeKm: [0, 0, 0, 0, 0], dnfTourWear: 0, dnfTourLife: 0, dnfWearBy: [0, 0, 0, 0, 0], dnfLifeBy: [0, 0, 0, 0, 0],
@@ -167,14 +169,14 @@ export function simulate(cfg: Cfg) {
           if (w <= 0.0001) return false;
           if (cfg.policy === 'pretour' || cfg.policy === 'stage') return true;
           if (cfg.policy === 'auto') return w >= (cfg.theta ?? 50);
-          if (cfg.policy === 'predict') return w + expStage(ci, st) * (cfg.predM ?? 1.3) >= 100;
+          if (cfg.policy === 'predict') return (cfg.theta != null && w >= cfg.theta) || w + expStage(ci, st) * (cfg.predM ?? 1.3) >= 100;   // predikcia = deterministické očakávané opotrebovanie známej etapy; nepoužíva náhodný šum pretekov
           return false;
         };
         // PRED TOUR: výmena komponentov s nedostatočnou životnosťou (bez ohľadu na politiku servisu) a servis
         const need = (ci: number) => stages.reduce((a, st) => a + rawStage(ci, st), 0) * sc[ci] / TARGET[C[ci]] * kP * (cfg.replMargin ?? 1.1);
         let sv = 0;
         for (let ci = 0; ci < 5; ci++) {
-          if (lifeCapOf(ci, lev[ci]) - used[ci] < need(ci)) { out.replacements[ci]++; out.perSeason[s].repl++; out.lifeStages[ci] += age[ci]; out.lifeStagesN[ci]++; out.lifeToursSum[ci] += ageT[ci]; out.lifeKm[ci] += ageKm[ci]; used[ci] = 0; wear[ci] = 0; age[ci] = 0; ageT[ci] = 0; ageKm[ci] = 0; }
+          if (!(cfg.midReplace && used[ci] === 0) && lifeCapOf(ci, lev[ci]) - used[ci] < need(ci)) { out.replacements[ci]++; out.perSeason[s].repl++; out.lifeStages[ci] += age[ci]; out.lifeStagesN[ci]++; out.lifeToursSum[ci] += ageT[ci]; out.lifeKm[ci] += ageKm[ci]; used[ci] = 0; wear[ci] = 0; age[ci] = 0; ageT[ci] = 0; ageKm[ci] = 0; }
           else if (svc(ci, 0, wear[ci], stages[0])) { wear[ci] = 0; out.services[ci]++; out.perSeason[s].services++; sv++; }
         }
         if (sv) out.serviceVisits++;
@@ -182,6 +184,16 @@ export function simulate(cfg: Cfg) {
         let finished = true;
         for (let si = 0; si < stages.length && finished; si++) {
           const st = stages[si];
+          if (si > 0 && cfg.midReplace) {
+            for (let ci = 0; ci < 5; ci++) {
+              const needStage = rawStage(ci, st) * sc[ci] / TARGET[C[ci]] * kP * (cfg.midMargin ?? 1.3);   // očakávaná spotreba (bez šumu)
+              if (used[ci] > 0 && lifeCapOf(ci, lev[ci]) - used[ci] < needStage) {
+                out.replacements[ci]++; out.perSeason[s].repl++; out.replMid = (out.replMid ?? 0) + 1;
+                out.lifeStages[ci] += age[ci]; out.lifeStagesN[ci]++; out.lifeToursSum[ci] += ageT[ci]; out.lifeKm[ci] += ageKm[ci];
+                used[ci] = 0; wear[ci] = 0; age[ci] = 0; ageT[ci] = 0; ageKm[ci] = 0;
+              }
+            }
+          }
           // MEDZI ETAPAMI (nie pred prvou – tá je „pred Tour“)
           if (si > 0 && (cfg.policy === 'stage' || cfg.policy === 'auto' || cfg.policy === 'predict')) {
             let sv2 = 0;

@@ -17,11 +17,11 @@
 ## Simulácia trénera (hotová, nič nezapojené do hry)
 Výsledky a odporúčanie: `docs/sim-trener/SIMULACIA_TRENER_VYSLEDKY.md` (kód `tools/sim-trener/`). Odporúčanie 20 % (okno 20–25 %); definitívny bonus ešte NIE JE rozhodnutý, `staff_bonus` ostáva neutrálny. Technické nasadenie akadémie a personálu je odložené.
 
-## Bicykle, vybavenie, mechanik (simulácie hotové, nič neimplementované)
-Prehľad: `docs/bicykle-vybavenie/PREHLAD_BICYKLE_A_VYBAVENIE.md`. Simulácia v0.2.7 (výkon na reálnom engine, prvé opotrebovanie): `docs/sim-bicykel/SIMULACIA_BICYKEL_VYSLEDKY.md`. Simulácia v0.2.8 (5 Tour/sezóna, schválené ciele životnosti, servis, DNF, mechanik 20/20/35 %): `docs/sim-bicykel/SIMULACIA_BICYKEL_V028_VYSLEDKY.md` (tabuľky `tabulky_v028.md`, kód `tools/sim-bicykel/wear2.ts`). Rozhodnutia DECISIONS S12–S16, otvorené O-033, O-034. Čaká na finálne schválenie parametrov (kapacity životnosti, servis „predikcia“, mechanik, bonus bicykla 3 %).
+## Bicykle, vybavenie, mechanik – NÁVRH UZAVRETÝ (nič neimplementované)
+Schválené 2026-12-16: DECISIONS S17–S20, `GAME_DESIGN.md` §15. Záverečná tabuľka parametrov a výsledky: `docs/sim-bicykel/ZAVER_NAVRHU_BICYKLE_A_MECHANIK_V029.md` (podklady v0.2.7, v0.2.8, v0.2.9; kód `tools/sim-bicykel/`). Ceny neurčené (ekonomika príde zvlášť). Implementácia až po výslovnom schválení. Ďalšia téma: **technické zázemie** (vrátane Technického centra, ktoré sa so mechanikom nesimulovalo).
 
 ## Čaká na majiteľa
-0. Rozhodnúť o finálnych parametroch bicykla a mechanika (O-033, O-034).
+0. Prejsť na technické zázemie (návrh bicyklov a mechanika je uzavretý).
 1. Vykonať krok A podľa `docs/KROK_A_POSTUP.md` a poslať výsledky (commit z Vercelu, zelené 02/03 zálohy, súhrn diagnostík).
 2. Potom výslovne schváliť ďalší krok (B testovací projekt; až potom C produkcia).
 

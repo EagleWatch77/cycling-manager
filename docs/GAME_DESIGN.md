@@ -13,8 +13,8 @@ Tento dokument zachytáva **iba to, čo je potvrdené** v kóde alebo v ratifiko
 
 ## 1. Ligy
 - Poradie: rookie → amateur → continental → pro → elite. `[KÓD]` `apps/web/src/lib/leagues.ts`
-- Viditeľné etapy kanonického 5-etapového Touru: rookie 3, amateur 4, continental 5, pro 5, elite 5. Etapy nad limitom v UI **neexistujú** (nie sú zamknuté/šedé), povýšenie ich odhalí ako nový obsah. `[KÓD]`
-- Počet Tourov na sezónu: 3 vo všetkých ligách, ale ladená je len Rookie, ostatné sú `[PLACEHOLDER]`. `[KÓD]`
+- Viditeľné etapy kanonického 5-etapového Touru: rookie 3, amateur 4, continental 4, pro 4, elite 5 (schválené 2026-12-16, DECISIONS S17; predtým tu bolo continental 5, pro 5). Etapy nad limitom v UI **neexistujú** (nie sú zamknuté/šedé), povýšenie ich odhalí ako nový obsah. `[KÓD]`
+- Počet Tourov na sezónu: **5** vo všetkých ligách `[SCHVÁLENÉ 2026-12-16]` (kód `maxSeasonTours` je ešte 3, zmena pri implementácii).
 - Rookie je jediná funkčná liga. Sekcie Tím a Scouting sú dostupné od amateur vyššie, Trh jazdcov už od Rookie. `[KÓD]` `lib/navigation.ts`
 
 ## 2. Jazdec a atribúty
@@ -134,9 +134,14 @@ Podrobné ID rozhodnutí: `DECISIONS.md` C-015 až C-021.
 - Každý jazdec má tri fázy fyzickej kariéry: rozvoj, vrchol a stagnácia, postupný pokles. Vitalita neurčuje jeden pevný vek poklesu; biologický profil sa vytvára pri generovaní jazdca. Taktika, technika a skúsenosti môžu rásť aj po fyzickom vrchole.
 - Čísla (maximá atribútov, tempo rastu, pokles, koeficienty) sú zatiaľ **iba experimentálne** v simulácii `docs/TRAINING_LIFECYCLE_SIMULATION.md`; produkčné vzorce sa nemenia.
 
-## 15. Bicykel (Rookie) `[SCHVÁLENÉ 2026-11-16 — pravidlá; zatiaľ neimplementované okrem zobrazenia opotrebovania]`
-- Jeden jednoduchý cestný bicykel pre každého manažéra, základné vybavenie; pracovný názov Rookie Road 1, hliníkový rám, základná hmotnosť 9,2 kg (zatiaľ nie pretekové koeficienty).
-- Vylepšiteľné: kolesá, plášte, brzdy, pohon; v Rookie najviac dve úrovne; rám bez upgradu. Časovkárske nastavenie neskôr.
-- Servis obnovuje stav komponentu, nemení úroveň. Upgrade zvyšuje kvalitu. Pri výmene opotrebovaného komponentu sa zachová zakúpená úroveň. Bicykel a vybavenie zostávajú manažérovi pri postupe do vyššej ligy.
-- Implementované dnes: stav plášťov, bŕzd a pohonu + servis (C-054); ostatné viď O-023.
-
+## 15. Bicykle, vybavenie a mechanik `[SCHVÁLENÉ 2026-12-16 — pravidlá a parametre; zatiaľ NEIMPLEMENTOVANÉ, bez cien]` (DECISIONS S11–S20; podklad `docs/sim-bicykel/ZAVER_NAVRHU_BICYKLE_A_MECHANIK_V029.md`)
+- **Bicykel** patrí klubu (nie jazdcovi). 5 komponentov: rám, kolesá, plášte, brzdy, pohon; 10 úrovní každý. Nový manažér dostane starý oceľový bicykel, všetko L1. Ligový strop úrovne: Rookie 2, Amateur 4, Continental 6, Pro 8, Elite 10.
+- **Výkon:** vyššia úroveň = mierne vyšší výkon, pomalšie opotrebovanie, dlhšia životnosť. Maximálny výkonnostný bonus kompletného bicykla L10 oproti L1: **3 %** (rozdelený podľa profilu etapy). Vybavenie nemení atribúty ani OVR jazdca. `[ENGINE]` `RiderSnapshot.setup`.
+- **Technický stav a životnosť:** každý komponent má samostatný technický stav (0–100 % opotrebovania) a trvalú životnosť. Servis obnoví technický stav, nie životnosť. Opotrebovanie závisí od km a profilu etapy (brzdy výrazne pri zjazdoch), úrovne komponentu a mechanika. Pôvodné ciele (3-etapová Rookie Tour bez servisu): plášte/brzdy ≈ 90 %, kolesá/pohon ≈ 60 %, rám ≈ 30 %.
+- **DNF:** dosiahnutie 100 % opotrebovania alebo vyčerpanej životnosti počas etapy = DNF z celej Tour. Bežné technické poruchy môžu stáť čas.
+- **Životnosť pri vybavení primeranom lige (v Tour):** plášte ≈ 1 (spotrebný materiál, rezerva na ťažšiu Tour), brzdy 2–3, pohon 3–5, kolesá 5–8, rám 6–10; najodolnejšie vybavenie vrátane mechanika ≈ 2 sezóny (10 Tour). Životnosť nie je pevný počet Tour (km, profil, úroveň, mechanik).
+- **Servis:** ručný aj automatický od Rookie (aj bez mechanika), medzi etapami. Automatický servis je **predikčný** s nastaviteľnou hranicou opotrebovania jednotlivých komponentov; predikcia používa iba očakávané opotrebovanie známej etapy, nie budúce náhodné výsledky (S18).
+- **Nákup a výmena:** vždy ručné (pred Tour aj medzi etapami); žiadny automatický nákup ani výmena. Nový komponent (rovnaká/vyššia/nižšia úroveň, v rámci rozpočtu a ligového stropu) je 100 % stav aj životnosť; starý zaniká bez kompenzácie. Bez skladu a trhu s použitými.
+- **Postup/zostup:** vybavenie z nižšej ligy musí umožniť dokončiť Tour aj po postupe (častejší servis a výmeny); pri zostupe sa komponenty nad stropom automaticky znížia na povolenú úroveň, zachová sa percentuálny technický stav aj percentuálna zostávajúca životnosť, bez kompenzácie; pôvodná úroveň sa pri postupe neobnoví.
+- **Mechanik:** od Amateur; skúsenosti 1–100 %; pri 100 %: −20 % technické opotrebovanie, −20 % trvalé opotrebovanie, −35 % rizika porúch; lineárne podľa skúseností. Technické centrum je samostatná téma (technické zázemie), zatiaľ bez schválených bonusov.
+- Čísla (kapacity životnosti, šum, poruchy, koeficienty) sú `[PLACEHOLDER]`: `tools/sim-bicykel/` (`life_cal_bd6.json`). Implementované dnes: iba zobrazenie stavu plášťov, bŕzd a pohonu + servis (C-054).

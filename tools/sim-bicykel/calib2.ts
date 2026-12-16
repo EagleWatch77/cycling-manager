@@ -24,5 +24,5 @@ for (let it = 0; it < 7; it++) {
 }
 // monotónnosť a zápis
 for (let ci = 0; ci < 5; ci++) for (let i = 1; i < 5; i++) caps[ci][i] = Math.max(caps[ci][i], caps[ci][i - 1] * 1.02);
-writeFileSync(new URL('./life_cal.json', import.meta.url), JSON.stringify({ note: 'kapacita životnosti v štandardných Tour pri úrovniach 2/4/6/8/10 (ligové stropy)', caps }, null, 1));
+writeFileSync(new URL('./' + (process.env.LIFE_CAL ?? 'life_cal.json'), import.meta.url), JSON.stringify({ note: 'kapacita životnosti v štandardných Tour pri úrovniach 2/4/6/8/10 (ligové stropy)', caps }, null, 1));
 console.log(JSON.stringify(caps.map((r) => r.map((x) => +x.toFixed(2)))));
