@@ -1,20 +1,33 @@
+import { cookies } from 'next/headers';
 import { getServerDictionary } from '@/i18n/server';
 import { AppShell } from '@/components/AppShell';
 import { Icon } from '@/components/ui/Icon';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SummaryCard } from '@/components/ui/SummaryCard';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StaffView } from '@/components/staff/StaffView';
+import { loadStaffState } from '@/lib/staff/repository';
 
 /**
- * Personál — UI shell only, per the chat report: no staff table (coach,
- * scout, physio, mechanic, ...) exists in the DB yet. Summary cards show
- * "—" rather than 0/fake numbers (0 would falsely imply "we counted and
- * there are zero", vs. "—" honestly says "not tracked yet"). No hiring
- * flow is wired — the CTA is a disabled placeholder for the future one.
+ * Personál. The staff flag is OFF by default (database `staff_settings.enabled`, INDEPENDENT of the academy flag): then this page is exactly the
+ * earlier empty shell below, unchanged. With the flag ON the manager sees the real staff page; every rule lives in the database.
  */
-export default async function StaffPage() {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { t, locale } = await getServerDictionary();
+  const sp = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const state = await loadStaffState();
 
+  if (state.enabled) {
+    const demo = process.env.NODE_ENV !== 'production' && (one(sp.demo) === '1' || !!(await cookies()).get('dev_staff_scene')?.value);   // sample data are never saved
+    return (
+      <AppShell activeId="staff" locale={locale}>
+        <StaffView state={state} t={t} locale={locale} now={new Date()} demo={demo} initialTab={one(sp.tab) === 'market' ? 'market' : 'mine'} initialProfession={one(sp.profession)} />
+      </AppShell>
+    );
+  }
+
+  // flag OFF: the earlier page, unchanged (UI shell only: no staff exists, summary cards show "—", the hiring button is a disabled placeholder)
   return (
     <AppShell activeId="staff" locale={locale}>
       <div className="space-y-3">

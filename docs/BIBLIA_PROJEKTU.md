@@ -12,6 +12,14 @@
 | **PLÁNOVANÉ** | schválený návrh/koncept, v kóde nie je |
 | **NEOVERENÉ** | neviem potvrdiť (najmä čo beží v produkčnej databáze) |
 
+**Šesť rozlíšených stavov (od 2026-12-16, používa ich tabuľka v kap. 0):**
+1. **Implementované v Gite** – súbory sú commitnuté v `origin/main` (alebo ich explicitne označená lokálna vetva).
+2. **Otestované lokálne** – automatické testy prešli v izolovanom prostredí (nie v produkcii).
+3. **Overené v produkcii** – potvrdené výstupom `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql` (alebo spoľahlivým výpisom z Supabase). Bez takého dôkazu sa nič neoznačí ako nasadené.
+4. **Vypnuté feature flagom** – kód a DB existujú, ale vypínač je VYP.
+5. **Čiastočne implementované** – časť pravidiel existuje, časť chýba.
+6. **Neimplementované** – v kóde nie je.
+
 Dôležité rozlíšenie, ktoré drží celá Biblia: **SCHVÁLENÝ NÁVRH** (čo sme sa dohodli) ≠ **ČO ROBÍ KÓD** (čo v skutočnosti beží). Kde sa líšia, je to napísané výslovne.
 
 **Pravidlo o databáze:** existencia SQL súboru v repozitári **nie je dôkaz**, že bol spustený v produkcii. Stav produkcie poznám iba z toho, čo mi Mirko povedal (kap. 6).
@@ -20,11 +28,34 @@ Dôležité rozlíšenie, ktoré drží celá Biblia: **SCHVÁLENÝ NÁVRH** (č
 
 ---
 
+## 0. Stav k 2026-12-16 (po audite a stabilizácii)
+
+**Git:** vzdialená je len vetva `main` (`0cafb87`, akadémia + prepínač tímov). Pracovná vetev `feature/personal-v1` (nad `origin/main`) nesie dva lokálne commity: Personál V1 a stabilizáciu testov + produkčnú diagnostiku. Nič nie je pushnuté ani nasadené.
+
+| Systém | V Gite | Testy lokálne | Produkcia | Vypínač | Poznámka |
+|---|---|---|---|---|---|
+| Jazdec, atribúty, OVR F4, skryté hodnoty | `main` | áno (ovr_f4, TS) | NEOVERENÉ | – | |
+| Tréning V2, kalendár V2, stav jazdca | `main` | áno (150+109+43+76) | NEOVERENÉ | VYP (`development_model_settings`, `rider_state_settings`, `calendar_v2_active`) | |
+| Kontrakty V1, nákup a výmena | `main` | áno (80+111+110) | NEOVERENÉ | VYP (`rider_swap_settings`) | bez platov a bonusov |
+| Trh jazdcov | `main` | áno | NEOVERENÉ | – | seed 100 jazdcov v produkcii nepotvrdený |
+| Ligy a podligy | `main` | áno (84) | NEOVERENÉ | – | postup/zostup neexistuje |
+| Akadémia U19/U23 + prepínač tímov | `main` | áno (102/57/42/49/77) | NEOVERENÉ | VYP (`academy_settings`) | automatická výmena jazdca a trh juniorov neimplementované |
+| Personál V1 | vetva `feature/personal-v1` (lokálny commit, nepushnuté) | áno (200 SQL, 98 TS) | NEOVERENÉ (nenasadené) | VYP (`staff_settings`, nezávislý od akadémie) | bonusy neutrálne, platy predbežné a nikde sa neodpočítavajú |
+| Sponzori (ponuky, ciele, katalóg 30+50, logá) | `main` | áno (36+81+114+91+60) | **NEOVERENÉ, zdroje sa rozchádzajú** | `economy_enabled` VYP | bez podpisu, výplat a ukončenia |
+| Pretekový engine | `main` (balík) | áno (139) | – | – | web ho nevolá |
+| Výsledky pretekov, rebríčky s bodmi, postup/zostup | – | – | – | – | **neimplementované** |
+| Financie, Skauting, Oznámenia, Nastavenia | `main` | – | – | – | iba vizuálna kostra |
+| Zázemie, Bicykle | `main` | áno (85) | NEOVERENÉ | `upgrades_enabled` VYP | `BALANCE_PLACEHOLDER` |
+
+**Stav testov (2026-12-16, `origin/main` + personál):** typecheck OK, engine 139/139, `i18n:check` 7×1 109 kľúčov, web TS 77/78 súborov (padá `sponsors/catalog.test.ts`, staršia chyba, pozri `docs/CURRENT_TASK.md`), SQL 30 skriptov. Dátumové testy `academy_departure`, `academy_races` a `sponsors_fixes` boli opravené pevným testovacím časom (`supabase/tests/fixed_clock.sh`) a dátumovo nezávislým výberom týždňa; herné pravidlá sa nemenili.
+
+---
+
 ## 1. Aktuálny stav hry
 
 | Oblasť | Stav | Poznámka |
 |---|---|---|
-| Registrácia, prihlásenie, nastavenia, profil manažéra | HOTOVÉ | stránky /login /register /forgot-password /settings |
+| Registrácia, prihlásenie, profil manažéra | HOTOVÉ (kód) | stránky /login /register /forgot-password; **/settings je len `PlaceholderPage`** (oprava 2026-12-16) |
 | Ligy a podligy (5 líg, max 50 hráčov v podlige) | HOTOVÉ (kód) | migrácia `20261114_02`; produkcia NEOVERENÉ |
 | Rebríčky = tabuľka manažérov v lige | ČIASTOČNE | migrácia `20261116_04` pripravená; bez nej len vlastný manažér |
 | Jazdec: profil, radar, Silné stránky, Rozvoj | HOTOVÉ (UI) | /rider, /rider/training, /rider/history, /rider/contract |
@@ -39,8 +70,9 @@ Dôležité rozlíšenie, ktoré drží celá Biblia: **SCHVÁLENÝ NÁVRH** (č
 | Bicykel (opotrebovanie, obrázky) | ČIASTOČNE | len zobrazenie; pravidlá C-055 neimplementované |
 | Zázemie (Facilities) | ČIASTOČNE | konfigurácia v `lib/facilities/config.ts`; ceny/čísla sú `BALANCE_PLACEHOLDER` |
 | Financie | ČIASTOČNE | len kostra UI, **žiadna tabuľka transakcií**, všade „—" |
-| Sponzori (`/sponsors`) | ČIASTOČNE | stránka, pravidlá, DB poistky a odmietnutie ponuky sú HOTOVÉ (kód); **bez peňazí**: podpis, predčasné ukončenie, výplaty, generovanie ponúk PLÁNOVANÉ (čakajú na sumy); migrácie `20261122_01` a `_02` NESPUSTENÉ — pozri kap. 5a |
-| Personál (/staff), Tím (/team), Scouting (/scouting) | ČIASTOČNE | stránky existujú, v kóde prevažne prázdne stavy/kostra (podľa veľkosti a komentárov; detailná logika NEOVERENÁ) |
+| Sponzori (`/sponsors`) | ČIASTOČNE | stránka, pravidlá, katalóg 30+50, logá, generátor ponúk a DB poistky sú v Gite a lokálne otestované; **bez peňazí**: podpis, výplaty, bonusy a ukončenie neexistujú. Ktoré migrácie `20261122_01`–`_06` sú v produkcii, je NEOVERENÉ (kap. 6.2) |
+| Personál (/staff) | VYPNUTÉ FEATURE FLAGOM | Personál V1 je v lokálnom commite na `feature/personal-v1` (migrácie `20261202_07/08`), lokálne otestovaný; v `main` je `/staff` prázdna kostra |
+| Tím (/team), Scouting (/scouting) | IBA VIZUÁLNA KOSTRA | prázdne stavy, logika neexistuje |
 | Admin (/admin/market, /admin/riders, test-peloton) | HOTOVÉ (kód) | admin práva čítané zo servera (C-009) |
 | Premium | ČIASTOČNE | `premium_entitlements`; Premium radenie/filtre trhu v kóde |
 | Majstrovstvá sveta | PLÁNOVANÉ | schválený koncept, bez implementácie (C-015…C-021) |
@@ -202,16 +234,20 @@ admin_users, bike_condition, league_divisions, league_memberships, league_rider_
 | 20261119_02 (B) | zatvorenie skrytých stĺpcov trhu | **prešla** (podľa Mirka) |
 | 20261119_04 | S1+O5 strop a mladícka podlaha | **prešla** (podľa Mirka) |
 | 20261119_06 | `market_rider_estimates` | **NESPUSTENÁ, pripravená** |
-| 20261122_01 | Sponzori — základ (tabuľky, poistky, bez peňazí) | **NESPUSTENÁ, pripravená** |
-| 20261122_02 | Katalóg 30 hlavných sponzorov (spúšťať PO `_01`) | **NESPUSTENÁ, pripravená** |
-| 20261122_03 | Generátor ponúk a cieľov (spúšťať PO `_01` a `_02`) | **NESPUSTENÁ, pripravená** |
-| 20261122_04 | Oprava generátora: jedna firma na hráča, DB stráže, kalendár cieľov (PO `_01`–`_03`) | **NESPUSTENÁ, pripravená** |
-| 20261122_05 | Stráže pri UPDATE (PO `_01`–`_04`) | **SPUSTENÁ v produkcii (2026-11-22)** |
-| 20261122_06 | 50 vedľajších sponzorov + generátor 3+3 (PO `_05`) | **NESPUSTENÁ, pripravená** |
+| 20261122_01 | Sponzori – základ (tabuľky, poistky, bez peňazí) | NEOVERENÉ |
+| 20261122_02 | Katalóg 30 hlavných sponzorov | NEOVERENÉ |
+| 20261122_03 | Generátor ponúk a cieľov | NEOVERENÉ |
+| 20261122_04 | Oprava generátora (jedna firma na hráča, kalendár cieľov) | NEOVERENÉ |
+| 20261122_05 | Stráže pri UPDATE | NEOVERENÉ (staršia správa tvrdila, že ju Mirko spustil 2026-11-22; to nie je potvrdené diagnostikou) |
+| 20261122_06 | 50 vedľajších sponzorov a generátor 3+3 | NEOVERENÉ |
+
+**Sponzori – zjednotenie rozporu (2026-12-16):** staršie texty tvrdili raz „`_01`–`_04` nespustené, `_05` spustená“, inde „`_01`–`_05` už v produkcii bežali“. Obe tvrdenia sú nepotvrdené (a prvé je navyše vnútorne nepravdepodobné, `_05` má ORDER GUARD a bez `_01`–`_04` by sa odmietla). **Hodnotí sa len výstup `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql` (skupina `migracie`).** Dovtedy sa žiadna migrácia sponzorov nepovažuje za nasadenú.
 | seed 100 jazdcov | nový trh | **NEOVERENÉ** (Mirko nevedel povedať) |
 | zmazanie 45 starých | čistenie | **NESPUSTENÉ** |
+| 20261130_01 … 20261201_06 | škála zázemia 1–15, akadémia, prepínač tímov (`main`) | NEOVERENÉ (nasadenie nepotvrdené; vypínač VYP) |
+| 20261202_07, _08 | Personál V1 (vetva `feature/personal-v1`) | NEOVERENÉ (nenasadené) |
 
-Zdroj stavu: Mirkova správa 2026-11-19 18:41 (záloha vytvorená a overená — 66/66 tabuliek; migrácie A, B, S1+O5 prešli; nový kód trhu nasadený, Vercel Ready). Nikdy som sa nepripájal k produkcii. **Overiť:** pustiť `supabase/diagnostics/market_launch/00_predeploy_kontrola_LEN_CITANIE.sql` (iba číta) — povie, ktoré fázy sú SPLNENÉ.
+Zdroj stavu (iba trh a tréning, 2026-11-19): Mirkova správa 2026-11-19 18:41 (záloha vytvorená a overená — 66/66 tabuliek; migrácie A, B, S1+O5 prešli; nový kód trhu nasadený, Vercel Ready). Nikdy som sa nepripájal k produkcii. **Overiť:** pustiť `supabase/diagnostics/market_launch/00_predeploy_kontrola_LEN_CITANIE.sql` (iba číta) — povie, ktoré fázy sú SPLNENÉ.
 
 ### 6.3 Záloha (Supabase FREE plán)
 Žiadne automatické zálohy ani Restore. Záloha sa robí ručne cez `pg_dump` balíkom `zaloha-supabase-windows` (Windows PowerShell; skripty `01_zaloha`, `02_over_zalohu`, `03_skusobna_obnova`, návod `NAVOD_zaloha_Windows.md`) — **mimo repozitára**. Skripty boli testované len na Linuxe/PowerShell 7 s falošnou DB, **na reálnom Windows ich ešte nik neskúsil (NEOVERENÉ)**; Mirko ale zálohu úspešne spravil (66/66 tabuliek). Záloha neobsahuje Storage, Vault, Edge Functions, secrets. Heslo/connection string nikdy do chatu.

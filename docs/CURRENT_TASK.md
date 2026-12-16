@@ -1,8 +1,16 @@
-# CURRENT_TASK
+# CURRENT_TASK (prepísané 2026-12-16)
 
-Mládežnícka akadémia – etapy 1–6 HOTOVÉ a prepínač tímov (vetva `feature/prepinac-timov`, zadanie z 2026-12-01) HOTOVÝ a otestovaný lokálne, schválený 2026-12-01; po schválení dokončené opravy etapy 5 (limit, deadlocky, výsledok odídeného juniora), diagnostika kalendára V2, nové screenshoty a postup testovacieho nasadenia (`docs/akademia/AKADEMIA_TESTOVACIE_NASADENIE.md`). NIČ nie je nasadené, vypínač `academy_settings.enabled` je VYP. Čaká na kontrolu manažéra projektu: `docs/akademia/AKADEMIA_IMPLEMENTACIA_REPORT.md` (sekcia „Prepínač tímov“ a jej predpoklady na potvrdenie).
-Etapy 7–8 sa NEZAČÍNAJÚ bez súhlasu.
+**Stabilizácia po audite.** Vetva `feature/personal-v1` (nad `origin/main` = `0cafb87`), tri lokálne commity, **nepushnuté, nenasadené**:
+1. Personál V1 (vypnutý flagom `staff_settings.enabled`, nezávislý od akadémie) – migrácie `20261202_07`, `_08`.
+2. Stabilizácia testov: `supabase/tests/fixed_clock.sh` (libfaketime, štart 2026-12-02) pre `academy_departure`, `academy_races`; `sponsors_fixes` má dátumovo nezávislý výber týždňa. Pravidlá hry sa nemenili.
+3. Dokumentácia + produkčná diagnostika `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql` (jeden SELECT, OK/WARN/FAIL, bez osobných údajov, otestovaný v READ ONLY transakcii na prázdnej / základnej / plnej DB).
 
-Ďalšie kroky po súhlase: etapa 7 (trh: odídení juniori v stave `departed` čakajú na prestupový trh; ceny/pokuty ešte NIE SÚ schválené), 8 (záverečné testovanie + opakovaná simulácia).
-Otvorené: read-only diagnostika `supabase/diagnostics/academy/PRED_NASADENIM_diagnostika.sql` na produkcii (kalendár V2 neoverený), potvrdiť TESTOVACIE hodnoty výsledkov, ekonomika neschválená, automatické nahradenie hlavného jazdca je zámerne neaktívne (zmluvy), Rebríčky/Absolventi akadémie nie sú (bez funkcie).
-Migrácie: `20261130_01` … `_05`, `20261201_06`; testy: `supabase/tests/{facility_scale_15,academy_foundation,academy_training,academy_races,academy_departure,academy_founding}.test.sh`, TS: `node apps/web/scripts/run-tests.mjs`.
+## Čaká na rozhodnutie majiteľa
+- **`sponsors/catalog.test.ts` (staršia chyba, nie z personálu):** test vyžaduje, aby `components/sponsors/SponsorCatalog.tsx` neexistoval (stránka katalóg už nevypisuje). Komponent je osirotený a má vlastný prechádzajúci test `SponsorCatalog.test.tsx`. Jediná oprava = zmazať komponent + jeho test; bez schválenia sa nerobí (nemažú sa testy).
+- Pre `s1o5_revert_procedure.test.sh`: padá iba tento jediný TS krok (rovnaký na čistom `origin/main`). Skript MENÍ strom, spúšťať len ako root na KÓPII.
+- Z produkcie: spustiť diagnostiku v Supabase SQL Editore a poslať výstup (bez úprav). Až podľa neho sa môže v Biblii označiť čokoľvek ako „overené v produkcii“.
+
+## Nezačaté (zámerne)
+Nové bonusy personálu, redizajn Zázemia, Skauting, Bicykle a vybavenie, napojenie pretekového enginu, postup/zostup (existuje iba háčik `staff_apply_league_change`).
+
+Stav po systémoch: `docs/BIBLIA_PROJEKTU.md` kap. 0.

@@ -1,6 +1,6 @@
 # Nasadenie: vedľajší sponzori (migrácia `_06`)
 
-Nič z tohto sa nespúšťa bez tvojho výslovného potvrdenia. `_01`–`_05` už v produkcii bežali — NESPÚŠŤAJ ich znova (aj tak by to odmietli).
+Nič z tohto sa nespúšťa bez tvojho výslovného potvrdenia. Stav produkcie je NEOVERENÝ (zdroje sa rozchádzali). Pred spustením `_06` spusti `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql` a skontroluj skupinu `migracie`: `_01`–`_05` musia byť „odtlačok nájdený“. Už nasadené migrácie nespúšťaj znova.
 
 1. **Záloha.** Odporúčaná (Supabase FREE ju nemá automaticky). Ak ju preskočíš, je to tvoje rozhodnutie; `_06` nič nemaže a beží v jednej transakcii (pri chybe sa nič nezmení).
 2. **Diagnostika pred:** v Supabase SQL Editore spusti `supabase/diagnostics/sponsors_predeploy_check.sql`. Očakávaj: riadky 40–44 OK, riadok 45 „ešte nebežala“, 51–53 OK.

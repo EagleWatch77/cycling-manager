@@ -134,6 +134,11 @@ eq "the 21-day signing window is respected: a contract can never count a week be
 eq "before season 1 starts the arithmetic does not go negative" "$(q "select public.sponsor_reachable_tours('2026-07-04 12:00+00', 10) >= 0")" "t"
 q "delete from public.tour_schedule; insert into public.tour_schedule values ('only-week-5',5)" >/dev/null
 eq "a calendar whose only Tour week lies OUTSIDE the contract -> 0 reachable" "$(q "select public.sponsor_reachable_tours('2026-11-22 12:00+00', 10)")" "0"
+# The new-profile trigger runs at the REAL clock, so the 'outside the window' Tour week must be derived from the clock (the window is weeks w+4..w+9, so week ((w+1) % 10)+1 is never in it
+# on any date). A fixed 'week 5' passed in November and silently became reachable later (date-dependent test, found by the 2026-12-16 audit).
+WK=$(q "select ((((now() at time zone 'utc')::date - date '2026-08-17') / 7 + 1) % 10) + 1")
+q "delete from public.tour_schedule; insert into public.tour_schedule values ('only-outside-window',$WK)" >/dev/null
+eq "premise at the REAL clock: the only Tour week ($WK) lies outside the window -> 0 reachable" "$(q "select public.sponsor_reachable_tours(now(), 10)")" "0"
 PN=$(NEWP); eq "...then NO offer is generated (no unreachable goal)" "$(q "select count(*) from public.sponsor_offers where player_id='$PN'")" "0"
 eq "...and NO state is stored, so the next visit retries" "$(q "select count(*) from public.sponsor_player_state where player_id='$PN'")" "0"
 q "delete from public.tour_schedule" >/dev/null

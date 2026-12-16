@@ -131,3 +131,7 @@ Order for Sponzori: backup -> diagnostics -> `20261122_01` -> `_02` -> `_03` -> 
 
 ## 2026-11-30 batch – Mládežnícka akadémia (NOT RUN anywhere except the isolated test database)
 Run in order, each file in full: `20261130_01_facility_scale_15.sql`, `20261130_02_academy_foundation.sql`, `20261130_03_academy_training.sql`, `20261130_04_academy_junior_races.sql`, `20261130_05_academy_departure.sql`. Exact procedure: `docs/akademia/AKADEMIA_NASADENIE.md`. Rollbacks: `supabase/diagnostics/academy/`.
+
+
+## 2026-12-02 batch – Personál V1 (NOT RUN anywhere except the isolated test database)
+Run AFTER the academy batch (it reuses the academy name tables and the `process_manager_events_before_change` hook), each file in full: `20261202_07_staff_foundation.sql`, `20261202_08_staff_league_hook.sql`. Switch `staff_settings.enabled` = FALSE (independent of the academy switch). Nothing is debited from the club account, every bonus is neutral. Procedure: `docs/personal/PERSONAL_NASADENIE.md`. Rollback (08 first, then 07, BEFORE any academy rollback): `supabase/diagnostics/staff/`. Read-only check: `supabase/diagnostics/staff/PRED_NASADENIM_diagnostika_personal.sql`. Test: `supabase/tests/staff.test.sh` (as `postgres`).
