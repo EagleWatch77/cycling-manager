@@ -14,7 +14,7 @@ Nemenil som pretekový engine, ekonomiku, vývoj jazdcov, personálne bonusy ani
 - Po zostupe: ukazovateľ a bonusy podľa **účinnej** úrovne, pod nimi poznámka „Vybudovaná úroveň 9. V aktuálnej lige platí 3; po návrate do vyššej ligy sa účinok obnoví."
 - Tímové centrum: bez kapacít jazdcov a personálu; ukazuje maximálnu úroveň závislých budov (a po vylepšení, ako vzrastie). Úspora prevádzkových nákladov sa nezobrazuje, kým nie je definovaná.
 - Technické zázemie: tri plánované účinky; poznámka, že sprievodné vozidlo je jeho súčasťou (žiadny samostatný nákup).
-- Akadémia: nezobrazuje sa v Rookie (výnimka: zostup s existujúcimi juniormi), nezaložená akadémia ponúka založenie, založená ukazuje úroveň, rozvojový bonus a počet aktívnych juniorov. Nepodlieha limitu Tímového centra.
+- Akadémia: nezobrazuje sa v Rookie (výnimka: zostup s existujúcimi juniormi), nezaložená akadémia ponúka založenie, založená ukazuje úroveň, rozvojový bonus a obsadenosť vo formáte 0/3 až 3/3 (kapacita z `ACADEMY_CAPACITY`). Nepodlieha limitu Tímového centra.
 - Potvrdzovacie okno vylepšenia: názov, úroveň X → Y, porovnanie účinkov teraz/po vylepšení, cena a zmena prevádzkových nákladov **iba ak sú definované** (dnes nie sú), Zrušiť / Potvrdiť.
 - Týždenné prevádzkové náklady: pripravené miesto v modeli (`labels.operatingCost`, `operatingCostChange`), dnes sa nič nezobrazuje.
 
@@ -52,13 +52,13 @@ Nemenil som pretekový engine, ekonomiku, vývoj jazdcov, personálne bonusy ani
 2. **Technické zázemie**: v kóde sú staré účinky (−riziko, zľava na opravu) a neexistuje systém porúch na pretekoch, ktoré by tri nové účinky využili.
 3. **Skauting**: typ `FacilityId`, SQL funkcia `upgrade_facility('scouting')`, `getMyFacilities()` a `scouting.ts` ostávajú (kompatibilita s databázou, odhady pri jazdcoch). UI už nijako nevie Skauting vylepšiť; DB ho technicky ešte prijme.
 4. **Konštanty kapacity Tímového centra** (`TEAM_CENTER_*_CAPACITY` v `config.ts`) zostali v kóde nepoužité; ich zmazanie je mimo rozsahu.
-5. **Obsadenosť juniorov**: v kóde ani schéme neexistuje maximálna kapacita akadémie, preto panel ukazuje len počet aktívnych juniorov, nie „x/y".
+5. ~~Akadémia nemá kapacitu~~ **OPRAVENÉ v v0.2.12.1:** kapacita 3 aktívni juniori spolu pre U19 aj U23 existuje (`ACADEMY_CAPACITY` v `lib/academy/config.ts`, `academy_cfg('capacity')` a kontrola `academy_full` v `20261130_02_academy_foundation.sql`, `AKADEMIA_FINALNE_PRAVIDLA.md`). Pôvodné tvrdenie bolo moje zlé zistenie.
 6. **Neaktívna ekonomika**: nie je schválená žiadna cena, preto `upgradePrice()` vracia `undefined` a nič sa nezobrazuje.
 7. Staré, teraz nepoužité i18n kľúče (`facilities.subtitle`, `storedLevelNote`, `scoutingDesc`…) som nemazal.
 
 ## 5. Otvorené otázky
-1. Pri zablokovanom vylepšovaní (ekonomika vypnutá) panel stále ukazuje bonusy najbližšej úrovne v rámci ligy. Ak to má byť skryté, je to jedna podmienka v `panels.ts`.
+1. (uzavreté) Bonusy najbližšej úrovne ostávajú viditeľné aj pri vypnutej ekonomike, ak sú v rámci ligových limitov a limitu Tímového centra (rozhodnutie majiteľa).
 2. Presný text pri riadku „V hre dnes" a to, či ho po implementácii nových bonusov odstrániť.
 3. Čo so skautingom v `upgrade_facility()` a `scouting_level` (neskoršia migrácia, vyžaduje súhlas) a Premium skauting.
 4. Kedy a ako zobraziť úsporu nákladov Tímového centra a prevádzkové náklady (po návrhu ekonomiky).
-5. Maximálna kapacita akadémie (ak má existovať).
+5. (uzavreté) Kapacita akadémie je schválená: 3.

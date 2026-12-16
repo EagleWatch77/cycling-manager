@@ -8,6 +8,7 @@ import { FacilityPanel } from '../../components/facilities/FacilityPanel';
 import { buildFacilityPanels, type PanelsInput } from './panels';
 import { effectiveFacilityLevel, computeFacilityCaps } from './capMath';
 import { maxFacilityLevel, LEAGUES, type LeagueId } from '../leagues';
+import { ACADEMY_CAPACITY } from '../academy/config';
 import { NO_ACADEMY_STATE, type AcademyState } from '../academy/model';
 import type { FacilityLevel } from './config';
 import { LOCALES } from '../../i18n/config';
@@ -88,10 +89,12 @@ console.log('-- zostup s vybudovanými vyššími úrovňami');
 }
 console.log('-- akadémia');
 {
-  const A = { enabled: true, founded: true, kind: 'u23' as const, active_juniors: 7, accessible: true };
+  const A = { enabled: true, founded: true, kind: 'u23' as const, active_juniors: 3, accessible: true };
   const s = scenario({ league: 'amateur', built: { teamCenter: 1, training: 1, recovery: 1, technical: 1, academy: 6 }, academy: A, upgrades: true });
   const ac = s.html.find((h) => h.id === 'academy')!;
-  check('založená akadémia: úroveň 6/6, rozvojový bonus +10 %, počet juniorov', ac.html.includes('Úroveň 6/6') && ac.html.includes('+10 %') && ac.html.includes('Aktívni juniori: 7'));
+  check('založená akadémia: úroveň 6/6, rozvojový bonus +10 %, obsadenosť 3/3 (kapacita z ACADEMY_CAPACITY)', ac.html.includes('Úroveň 6/6') && ac.html.includes('+10 %') && ac.html.includes('Obsadenosť akadémie: 3/3'));
+  check('kapacita akadémie je 3 (jeden zdroj)', ACADEMY_CAPACITY === 3);
+  { const e0 = scenario({ league: 'amateur', built: L(1), academy: { enabled: true, founded: true, kind: 'u19', active_juniors: 0 } }); check('prázdna akadémia: 0/3', e0.html.find((x) => x.id === 'academy')!.html.includes('0/3')); }
   check('akadémia nepodlieha limitu Tímového centra (TC 1, akadémia 6 = maximum ligy, nie blokácia TC)', ac.html.includes('Dosiahnuté maximum ligy') && !ac.html.includes('vyžaduje vyššie Tímové centrum'));
   check('akadémia nie je blokovaná pri TC 1 ani keď liga dovolí viac', (() => { const c = scenario({ league: 'continental', built: { teamCenter: 1, training: 1, recovery: 1, technical: 1, academy: 6 }, academy: A, upgrades: true }); const h = c.html.find((x) => x.id === 'academy')!.html; return !h.includes('disabled') && h.includes('+12 %') && h.includes('→'); })());
   check('rozvojový bonus akadémie je aktívny (bez štítku „Plánované"), max +20 % na L15', (() => { const e = scenario({ league: 'elite', built: { ...L(15) }, academy: A }); const h = e.html.find((x) => x.id === 'academy')!.html; return h.includes('+20 %') && !h.includes('Plánované'); })());
@@ -99,7 +102,7 @@ console.log('-- akadémia');
   check('nezaložená akadémia: žiadny panel, ale ponuka na založenie', !none.html.some((h) => h.id === 'academy') && none.foundAcademyKind === 'u23');
   const rk = scenario({ league: 'rookie', built: L(1), academy: { enabled: true, founded: true, kind: null, active_juniors: 0 } });
   check('Rookie bez juniorov: akadémia sa nezobrazí', !rk.html.some((h) => h.id === 'academy'));
-  const rj = scenario({ league: 'rookie', built: { ...L(1), academy: 4 }, academy: { enabled: true, founded: true, kind: null, active_juniors: 3 }, upgrades: true });
+  const rj = scenario({ league: 'rookie', built: { ...L(1), academy: 4 }, academy: { enabled: true, founded: true, kind: null, active_juniors: 2 }, upgrades: true });
   const rja = rj.html.find((h) => h.id === 'academy');
   check('zostup do Rookie s existujúcimi juniormi: akadémia zostáva (účinná 3/3, vybudované 4), ďalšie vylepšenie nie je ponúknuté', !!rja && rja.html.includes('Úroveň 3/3') && rja.html.includes('Vybudovaná úroveň 4') && rja.html.includes('Dosiahnuté maximum ligy'));
   const off = scenario({ league: 'amateur', built: L(1), academy: { enabled: false, founded: true, kind: 'u23', active_juniors: 2 } });
@@ -113,6 +116,7 @@ console.log('-- ekonomika, stav aktívnych a plánovaných účinkov, admin');
   check('upozornenie, že plánované účinky ešte nie sú aktívne', s.all.includes('ešte nie sú v hre aktívne'));
   check('sprievodné vozidlo je súčasť Technického zázemia (bez samostatného nákupu)', s.html.find((h) => h.id === 'technical')!.html.includes('Sprievodné vozidlo je súčasťou') && !s.all.toLowerCase().includes('kúpiť'));
   check('Tímové centrum bez kapacít jazdcov a personálu', !/jazdcov ·|kapacit/i.test(s.html.find((h) => h.id === 'teamCenter')!.html));
+  check('bonusy najbližšej úrovne sú viditeľné aj pri vypnutej ekonomike (v rámci limitov)', (() => { const o = scenario({ league: 'amateur', built: L(1), upgrades: false }); return o.html.find((h) => h.id === 'training')!.html.includes('+2,5 %'); })());
   const inEco = scenario({ league: 'amateur', built: L(1), upgrades: true });
   check('so zapnutou ekonomikou je Vylepšiť aktívne; cena sa nevymýšľa (žiadna nie je schválená)', !inEco.html.find((h) => h.id === 'training')!.html.includes('disabled') && !/€/.test(inEco.all));
   const adm = scenario({ league: 'rookie', built: L(1), admin: true, upgrades: false });
@@ -127,7 +131,7 @@ console.log('-- bez obrázkov, bez Skautingu');
 }
 console.log('-- všetky jazyky (bez chýbajúcich kľúčov a nevyplnených premenných)');
 for (const lc of LOCALES) {
-  const s = scenario({ league: 'continental', built: { teamCenter: 1, training: 4, recovery: 2, technical: 2, academy: 3 }, locale: lc, upgrades: true, academy: { enabled: true, founded: true, kind: 'u23', active_juniors: 4 } });
+  const s = scenario({ league: 'continental', built: { teamCenter: 1, training: 4, recovery: 2, technical: 2, academy: 3 }, locale: lc, upgrades: true, academy: { enabled: true, founded: true, kind: 'u23', active_juniors: 2 } });
   const d = scenario({ league: 'rookie', built: { teamCenter: 9, training: 9, recovery: 9, technical: 9, academy: 1 }, locale: lc });
   const txt = s.all + d.all;
   check(`${lc}: bez „§" (chýbajúci kľúč/premenná) a bez surových kľúčov`, !txt.includes('§') && !/facilities\.\w+/.test(txt));

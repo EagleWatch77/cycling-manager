@@ -9,6 +9,7 @@ import { effectValues, formatEffect, type EffectBuilding } from './designBonus';
 import { dependentMax, levelView, upgradeState, visibleMax, type PanelBuilding } from './panelModel';
 import { maxFacilityLevel, type LeagueId } from '../leagues';
 import type { AcademyState } from '../academy/model';
+import { ACADEMY_CAPACITY } from '../academy/config';
 
 type Tr = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -125,7 +126,7 @@ export function buildFacilityPanels(inp: PanelsInput): PanelsOutput {
   if (academyHere) {
     panels.push({ ...build('academy', {
       effects: effectRows('academy'),
-      notes: [t('facilities.academyJuniors', { count: academy.active_juniors }), t('facilities.academyIndependent')],
+      notes: [t('facilities.academyOccupancy', { count: academy.active_juniors, max: ACADEMY_CAPACITY }), t('facilities.academyIndependent')],
       blockedReason: league === 'rookie' && !admin ? t('facilities.academyNeedsLeague') : null,
     }), wide: true });
   }

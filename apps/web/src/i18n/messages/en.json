@@ -1125,7 +1125,7 @@
   "facilities.tcDependentMax": "Maximum level of dependent buildings",
   "facilities.teamCenterRule": "The Training centre, Recovery centre and Technical facility can be at most 3 levels above the Team Center. The Academy has its own, independent limit.",
   "facilities.technicalVehicle": "The support vehicle is part of the Technical facility.",
-  "facilities.academyJuniors": "Active juniors: {count}",
+  "facilities.academyOccupancy": "Academy occupancy: {count}/{max} juniors",
   "facilities.academyIndependent": "The academy is not limited by the Team Center.",
   "facilities.fx.trainingDev": "Physical attribute development",
   "facilities.fx.trainingDecline": "Slower natural physical decline",

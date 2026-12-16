@@ -1125,7 +1125,7 @@
   "facilities.tcDependentMax": "Niveau maximal des bâtiments dépendants",
   "facilities.teamCenterRule": "Le Centre d'entraînement, le Centre de récupération et l'Infrastructure technique peuvent dépasser le Centre d'équipe de 3 niveaux au maximum. L'Académie a sa propre limite.",
   "facilities.technicalVehicle": "Le véhicule d'assistance fait partie de l'Infrastructure technique.",
-  "facilities.academyJuniors": "Juniors actifs : {count}",
+  "facilities.academyOccupancy": "Occupation de l'académie : {count}/{max} juniors",
   "facilities.academyIndependent": "L'académie n'est pas limitée par le Centre d'équipe.",
   "facilities.fx.trainingDev": "Développement des attributs physiques",
   "facilities.fx.trainingDecline": "Déclin physique naturel ralenti",

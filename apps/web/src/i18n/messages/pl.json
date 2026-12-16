@@ -1125,7 +1125,7 @@
   "facilities.tcDependentMax": "Maksymalny poziom budynków zależnych",
   "facilities.teamCenterRule": "Centrum treningowe, Centrum regeneracji i Zaplecze techniczne mogą być najwyżej o 3 poziomy wyżej niż Centrum drużyny. Akademia ma niezależny limit.",
   "facilities.technicalVehicle": "Pojazd techniczny jest częścią Zaplecza technicznego.",
-  "facilities.academyJuniors": "Aktywni juniorzy: {count}",
+  "facilities.academyOccupancy": "Obsada akademii: {count}/{max} juniorów",
   "facilities.academyIndependent": "Akademia nie podlega limitowi Centrum drużyny.",
   "facilities.fx.trainingDev": "Rozwój atrybutów fizycznych",
   "facilities.fx.trainingDecline": "Spowolnienie naturalnego spadku fizycznego",

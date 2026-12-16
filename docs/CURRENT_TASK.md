@@ -26,7 +26,7 @@ DECISIONS S17–S21, `GAME_DESIGN.md` §15, `docs/sim-bicykel/ZAVER_NAVRHU_BICYK
 ## Finalizácia návrhu zázemia a personálu v0.2.11 – HOTOVÁ (iba návrh a simulácie, nič neimplementované)
 Report: `docs/sim-zazemie/REPORT_ZAZEMIE_PERSONAL_V0211.md`; tabuľky, grafy, dáta v `docs/sim-zazemie/`; skripty `tools/sim-zazemie/`. Zapísané: DECISIONS S22–S24, A-02; `GAME_DESIGN.md` §16. Odporúčanie: TC 25/30 ponechať; RC a fyzioterapeuta prekalibrovať až po zavedení záťaže z pretekov; Technické zázemie nezvyšovať; riaditeľ a lekár nie sú overiteľné.
 
-## Redizajn rozhrania Zázemia v0.2.12 – HOTOVÝ v kóde (lokálny commit, nenasadené)
+## Redizajn rozhrania Zázemia v0.2.12 (+ oprava v0.2.12.1: obsadenosť akadémie 0/3–3/3) – schválený, HOTOVÝ v kóde (lokálny commit, nenasadené)
 Nové panely bez obrázkov, ligové zobrazenie úrovní, potvrdzovacie okno, odstránený Skauting z navigácie a Zázemia (`/scouting` presmeruje). Report, snímky: `docs/zazemie/REPORT_REDIZAJN_ZAZEMIA_V0212.md`, `docs/zazemie/snimky_v0212/`. Testy: 80/80 súborov, typecheck, i18n (7 jazykov), build OK. DECISIONS S25, A-03; `GAME_DESIGN.md` §16.1. Nič nepushnuté, žiadne migrácie.
 
 ## Čaká na majiteľa

@@ -1125,7 +1125,7 @@
   "facilities.tcDependentMax": "Maximální úroveň závislých budov",
   "facilities.teamCenterRule": "Tréninkové centrum, Regenerační centrum a Technické zázemí mohou být nejvýše o 3 úrovně výš než Týmové centrum. Akademie má nezávislý limit.",
   "facilities.technicalVehicle": "Doprovodné vozidlo je součástí Technického zázemí.",
-  "facilities.academyJuniors": "Aktivní junioři: {count}",
+  "facilities.academyOccupancy": "Obsazenost akademie: {count}/{max} juniorů",
   "facilities.academyIndependent": "Akademie nepodléhá limitu Týmového centra.",
   "facilities.fx.trainingDev": "Rozvoj fyzických atributů",
   "facilities.fx.trainingDecline": "Zpomalení přirozeného fyzického poklesu",

@@ -159,6 +159,6 @@ Stránka Zázemie je jednoduchý manažérsky prehľad bez obrázkov a bannera: 
 - Hráč vidí iba úrovne svojej ligy (Rookie 1–3, Amateur 1–6, Continental 1–9, Pro 1–12, Elite 1–15); zamknuté úrovne, ich bonusy ani ceny sa nezobrazujú. Interne ostáva 15 úrovní.
 - Pri limite Tímového centra +3 panel vysvetlí, čo treba vylepšiť; pri ligovom maxime hlási „Dosiahnuté maximum ligy". Po zostupe sa rozlišuje vybudovaná a účinná úroveň (o úrovne sa neprichádza).
 - Zobrazené bonusy = `max × podiel krivky` zo spoločného zdroja `lib/facilities/designBonus.ts` (krivka 0/10/20/30/40/50/60/65/70/75/80/85/90/95/100 %). Iba rozvojový bonus akadémie je aktívny; ostatné účinky nesú štítok „Plánované".
-- Zámerne nezobrazené, kým nie je ekonomika: ceny, zmena prevádzkových nákladov, úspora nákladov Tímového centra. Obsadenosť akadémie = počet aktívnych juniorov (maximálna kapacita neexistuje).
+- Zámerne nezobrazené, kým nie je ekonomika: ceny, zmena prevádzkových nákladov, úspora nákladov Tímového centra. Obsadenosť akadémie sa zobrazuje ako 0/3 až 3/3 (schválená kapacita 3 aktívni juniori spolu pre U19 aj U23, `ACADEMY_CAPACITY`). Bonusy najbližšej úrovne ostávajú viditeľné aj pri vypnutej ekonomike, ak sú v rámci limitov.
 - Staré texty §4 o kapacitách Tímového centra a o Skautingu ako budove sú prekonané (S22).
 

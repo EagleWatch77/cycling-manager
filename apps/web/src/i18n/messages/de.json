@@ -1125,7 +1125,7 @@
   "facilities.tcDependentMax": "Höchststufe der abhängigen Gebäude",
   "facilities.teamCenterRule": "Trainingszentrum, Regenerationszentrum und Technische Einrichtung dürfen höchstens 3 Stufen über dem Teamzentrum liegen. Die Akademie hat ein eigenes, unabhängiges Limit.",
   "facilities.technicalVehicle": "Das Begleitfahrzeug ist Teil der Technischen Einrichtung.",
-  "facilities.academyJuniors": "Aktive Junioren: {count}",
+  "facilities.academyOccupancy": "Belegung der Akademie: {count}/{max} Junioren",
   "facilities.academyIndependent": "Die Akademie unterliegt nicht dem Limit des Teamzentrums.",
   "facilities.fx.trainingDev": "Entwicklung körperlicher Attribute",
   "facilities.fx.trainingDecline": "Langsamerer natürlicher körperlicher Abbau",
