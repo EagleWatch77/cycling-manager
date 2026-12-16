@@ -39,3 +39,12 @@ Posun reálnych hodín odhalil, že popri `academy_departure`, `academy_races` a
 2. Ak diagnostika ukáže, že `created_at` starších účtov nie je skutočná registrácia, navrhnutá je ručná oprava z `auth.users.created_at` po schválení (nie automatický vek celej hry).
 3. Mriežka „dokončeného týždňa“ (klub v strede týždňa začína počítať od pondelka): bez zmeny, rozhodnutie je tvoje.
 4. Ak bola migrácia `20261202_07` už spustená na testovacom projekte, treba ju spustiť znova (idempotentná).
+
+## 5. Dodatok (po produkčnej diagnostike)
+- Finálny kompletný beh SQL balíka na čerstvom exporte posledného commitu (po poslednej úprave `training_plans_calendar`): **30 z 30 skriptov exit 0, 0 FAIL** (29 pôvodných + nová `upgrade_rehearsal.test.sh` 44/0). `staff` 211/0, `training_plans_calendar` 109/0.
+- Plán nasadenia ôsmich migrácií: `docs/NASADENIE_8_MIGRACII_PLAN.md`.
+
+## Doplnok 2026-12-16 (príprava kroku A)
+- Celý SQL balík bol zopakovaný na PostgreSQL 17.12 (zhodná s produkciou): 30 skriptov, 0 FAIL; `upgrade_rehearsal` 71/0 na PG16 aj PG17.12.
+- Jediné zlyhanie na PG17 (`sponsors_generator`, check „10 aj 20 týždňov“) bolo nestabilným testom (náhodné UUID hráča), nie chybou hry; test je opravený, ďalšie 4 behy 91/0.
+- Produkčný web = `02fd668`; počet nových triggerov = 7.

@@ -30,22 +30,24 @@ Dôležité rozlíšenie, ktoré drží celá Biblia: **SCHVÁLENÝ NÁVRH** (č
 
 ## 0. Stav k 2026-12-16 (po audite a stabilizácii)
 
-**Git:** vzdialená je len vetva `main` (`0cafb87`, akadémia + prepínač tímov). Pracovná vetev `feature/personal-v1` (nad `origin/main`) nesie dva lokálne commity: Personál V1 a stabilizáciu testov + produkčnú diagnostiku. Nič nie je pushnuté ani nasadené.
+**Git:** vzdialená je len vetva `main` (`02fd668`, produkčný web overený cez GitHub Deployments; obsahuje stabilizáciu v0.2.x). Pracovná vetva `feature/krok-a` (nad `origin/main`) nesie prípravu kroku A (plán, skúška upgradu, otlačky, dokumentácia). Nič z nej nie je pushnuté.
 
 | Systém | V Gite | Testy lokálne | Produkcia | Vypínač | Poznámka |
 |---|---|---|---|---|---|
-| Jazdec, atribúty, OVR F4, skryté hodnoty | `main` | áno (ovr_f4, TS) | NEOVERENÉ | – | |
-| Tréning V2, kalendár V2, stav jazdca | `main` | áno (150+109+43+76) | NEOVERENÉ | VYP (`development_model_settings`, `rider_state_settings`, `calendar_v2_active`) | |
-| Kontrakty V1, nákup a výmena | `main` | áno (80+111+110) | NEOVERENÉ | VYP (`rider_swap_settings`) | bez platov a bonusov |
-| Trh jazdcov | `main` | áno | NEOVERENÉ | – | seed 100 jazdcov v produkcii nepotvrdený |
-| Ligy a podligy | `main` | áno (84) | NEOVERENÉ | – | postup/zostup neexistuje |
-| Akadémia U19/U23 + prepínač tímov | `main` | áno (102/57/42/49/77) | NEOVERENÉ | VYP (`academy_settings`) | automatická výmena jazdca a trh juniorov neimplementované |
-| Personál V1 | vetva `feature/personal-v1` (lokálne commity, nepushnuté) | áno (211 SQL, TS testy) | NEOVERENÉ (nenasadené) | VYP (`staff_settings`, nezávislý od akadémie) | bonusy neutrálne, platy predbežné a nikde sa neodpočítavajú |
-| Sponzori (ponuky, ciele, katalóg 30+50, logá) | `main` | áno (36+81+114+91+60) | **NEOVERENÉ, zdroje sa rozchádzajú** | `economy_enabled` VYP | bez podpisu, výplat a ukončenia |
+| Jazdec, atribúty, OVR F4, skryté hodnoty | `main` | áno (ovr_f4, TS) | objekty nájdené (odhad z objektov) | – | 1 účet |
+| Tréning V2, kalendár V2, stav jazdca | `main` | áno (150+109+43+76) | **ZAPNUTÉ v produkcii** (diagnostika 2026-12-16) | **ZAP** (`development_model_settings`, `rider_state_settings`, `calendar_v2_active`); majiteľ: ponechať nezmenené | |
+| Kontrakty V1, nákup a výmena | `main` | áno (80+111+110) | objekty nájdené | VYP (`rider_swap_settings`) | bez platov a bonusov |
+| Trh jazdcov | `main` | áno | overené: 100 dostupných jazdcov | – | |
+| Ligy a podligy | `main` | áno (84) | objekty nájdené | – | postup/zostup neexistuje |
+| Akadémia U19/U23 + prepínač tímov | `main` | áno (102/57/42/49/77) | **NENASADENÉ** (migrácie `20261130_01`–`20261201_06`) | VYP po nasadení | plán: `docs/NASADENIE_8_MIGRACII_PLAN.md`;  automatická výmena jazdca a trh juniorov neimplementované |
+| Personál V1 | vetva `feature/personal-v1` (lokálne commity, nepushnuté) | áno (211 SQL, TS testy) | **NENASADENÉ** (migrácie `_07`, `_08`) | VYP (`staff_settings`, nezávislý od akadémie) | bonusy neutrálne, platy predbežné a nikde sa neodpočítavajú |
+| Sponzori (ponuky, ciele, katalóg 30+50, logá) | `main` | áno (36+81+114+91+60) | objekty `_01`–`_06` nájdené; v produkcii 6 ponúk | `economy_enabled` VYP | bez podpisu, výplat a ukončenia |
 | Pretekový engine | `main` (balík) | áno (139) | – | – | web ho nevolá |
-| Výsledky pretekov, rebríčky s bodmi, postup/zostup | – | – | – | – | **neimplementované** |
+| Výsledky pretekov, rebríčky s bodmi, postup/zostup | – | – | produkcia: 0 výsledkov pretekov | – | **neimplementované** |
 | Financie, Skauting, Oznámenia, Nastavenia | `main` | – | – | – | iba vizuálna kostra |
-| Zázemie, Bicykle | `main` | áno (85) | NEOVERENÉ | `upgrades_enabled` VYP | `BALANCE_PLACEHOLDER` |
+| Zázemie, Bicykle | `main` | áno (85) | **v produkcii stále stupnica 1–5** (`20261130_01` nenasadená) | `upgrades_enabled` VYP po nasadení | `BALANCE_PLACEHOLDER` |
+
+**Produkcia (diagnostika 2026-12-16, 59 OK / 26 WARN / 0 FAIL):** 24 starších migrácií má očakávané objekty (oficiálna história migrácií neexistuje, ide o odhad z objektov), vrátane sponzorov `_01`–`_06`. Zapnuté sú Tréning V2, Stav jazdca a Kalendár V2 (majiteľ: ponechať). Vypnuté sú ekonomika sponzorov a nákup/výmena jazdcov. Dáta: 1 účet, 100 dostupných jazdcov na trhu, 6 ponúk sponzorov, 0 výsledkov pretekov. Nenasadených je osem migrácií (`20261130_01` … `20261202_08`), plán: `docs/NASADENIE_8_MIGRACII_PLAN.md`. Vek klubu pre personál = dokončené herné týždne (schválené majiteľom 2026-12-16).
 
 **Stav testov (2026-12-16, čerstvý export commitu `feature/personal-v1`):** typecheck OK, engine 139/139, `i18n:check` 7×1 109 kľúčov, web TS 77/77 súborov, SQL 29/29 skriptov (personál `staff.test.sh` 211/0), rollback `s1o5` 16/0. SQL testy sa spúšťajú pod pevným testovacím časom (`supabase/tests/fixed_clock.sh`, iba testovací Postgres) a prešli aj pri reálnych hodinách posunutých na 2027-03-10 a 2028-02-20 (a do minulosti 2026-10-05, pozri report). Produkčný build v sandboxe padá iba na stiahnutí Google Fonts; bez nich prešiel. Podrobnosti: `docs/STABILIZACIA_REPORT_2026-12-16.md`.
 
@@ -60,9 +62,9 @@ Dôležité rozlíšenie, ktoré drží celá Biblia: **SCHVÁLENÝ NÁVRH** (č
 | Rebríčky = tabuľka manažérov v lige | ČIASTOČNE | migrácia `20261116_04` pripravená; bez nej len vlastný manažér |
 | Jazdec: profil, radar, Silné stránky, Rozvoj | HOTOVÉ (UI) | /rider, /rider/training, /rider/history, /rider/contract |
 | OVR F4 (celkové hodnotenie) | HOTOVÉ (kód + SQL) | produkčná SQL funkcia NEOVERENÉ |
-| Tréning (7 plánov, kalendár v2, model rozvoja V2) | ČIASTOČNE | všetko za vypínačmi, štandardne VYPNUTÉ; produkcia NEOVERENÉ |
-| Stav jazdca (energia, únava, forma) | ČIASTOČNE | model je v kóde/SQL, vypínač VYPNUTÝ |
-| Trh jazdcov (zoznam, detail, filter, zoradenie) | HOTOVÉ (kód) | nasadený kód; 100 jazdcov seed **NEOVERENÉ** |
+| Tréning (7 plánov, kalendár v2, model rozvoja V2) | ČIASTOČNE | za vypínačmi; **v produkcii ZAPNUTÉ** (Tréning V2, Kalendár V2; diagnostika 2026-12-16) |
+| Stav jazdca (energia, únava, forma) | ČIASTOČNE | model v kóde/SQL; **v produkcii ZAPNUTÝ** (diagnostika 2026-12-16) |
+| Trh jazdcov (zoznam, detail, filter, zoradenie) | HOTOVÉ (kód) | v produkcii 100 dostupných jazdcov (diagnostika 2026-12-16) |
 | Nákup z trhu (rezervácia + týždenná výmena) | ČIASTOČNE | kód + SQL hotové, **vypínač VYPNUTÝ** |
 | Kontrakty V1 (10 herných týždňov) | ČIASTOČNE | vypínač VYPNUTÝ; plat/bonusy neexistujú |
 | Preteky/Toury (zobrazenie, výber Tourov na sezónu) | ČIASTOČNE | výber Tourov funguje; **simulácia výsledkov nie je napojená** (O-004 NEOVERENÉ) |
@@ -111,14 +113,14 @@ Zdroj: `apps/web/src/lib/rider/config.ts`.
 - Hráč skryté čísla nikdy nevidí presne, iba odhady 1–5 (kap. 4).
 
 ### 2.5 Vek, rozvoj, tréning, starnutie, limity
-- **Model rozvoja V2** (C-079/C-080): rast = základ tréningu × trénovateľnosť × profesionalita × vek × zázemie × rezerva do stropu × pripravenosť × počet tréningov. Kód `lib/training/development/core.ts`, SQL `apply_development_plan_v2`. **Vypínač (`development_model_settings`) štandardne VYPNUTÝ.** Hlavička migrácie S1+O5 tvrdí, že V2 je v produkcii zapnutý — **NEOVERENÉ** (vypínače je nutné pozrieť v DB).
+- **Model rozvoja V2** (C-079/C-080): rast = základ tréningu × trénovateľnosť × profesionalita × vek × zázemie × rezerva do stropu × pripravenosť × počet tréningov. Kód `lib/training/development/core.ts`, SQL `apply_development_plan_v2`. **Vypínač (`development_model_settings`) štandardne VYPNUTÝ, v produkcii ZAPNUTÝ (2026-12-16).** Hlavička migrácie S1+O5 tvrdí, že V2 je v produkcii zapnutý — **NEOVERENÉ** (vypínače je nutné pozrieť v DB).
 - **Mäkký strop:** `80 + 150·(Potenciál/100)²` (pracovný model **S1**, C-095; predtým 125). Pevné maximum 200.
 - **Mladícka podlaha (O5):** fyzický faktor rezervy aspoň 0,30 do 21 rokov, lineárne na 0 do 26 rokov (C-095). **Oboje je len pracovné vyváženie, nie finálne potvrdenie kariérnej mechaniky.** Migrácia `20261119_04` — Mirko hlásil, že prešla (kap. 6).
 - **Starnutie:** kód existuje (`lib/calendar/seasonAging.ts`, spracovanie pri prechode sezóny); presné pravidlá v tejto Biblii **NEOVERENÉ** — pozri C-053/O-022 (maximá 250/180/185/160 a pod. sú návrhy, nie schválené čísla).
 - **Veková štruktúra nových jazdcov:** trhoví 17–20 rokov; starter generátor 18–22 (O-014 rozpor).
 
 ### 2.6 Stav jazdca (C-084) — ČIASTOČNE
-Energia, Únava, Kondícia/Forma, história stavu, rozhranie „záťaž z preteku" pre engine; regenerácia sa dopočítava spojito v čase. Kód `lib/training/state/*`, SQL `20261117_03`. **Vypínač `rider_state_settings` štandardne VYPNUTÝ.** Prenáša sa pri výmene jazdca.
+Energia, Únava, Kondícia/Forma, história stavu, rozhranie „záťaž z preteku" pre engine; regenerácia sa dopočítava spojito v čase. Kód `lib/training/state/*`, SQL `20261117_03`. **Vypínač `rider_state_settings` štandardne VYPNUTÝ, v produkcii ZAPNUTÝ (2026-12-16).** Prenáša sa pri výmene jazdca.
 
 ### 2.7 Typ jazdca / špecializácia — **OTVORENÉ ROZHODNUTIE O-027**
 Mirkova otázka: používa hra pravidlo **10 %** alebo staré **+2 body**?
@@ -223,29 +225,29 @@ admin_users, bike_condition, league_divisions, league_memberships, league_rider_
 
 | Migrácia | Účel | Stav v produkcii |
 |---|---|---|
-| 20261114_01/02/03 | sezóna Tour registrácie, ligy/podligy, zámok profilu | NEOVERENÉ |
-| 20261115_01 | training_security (zamknutie riders/plans) | **prešla** (C-044) |
-| 20261115_02 | pravidlá plánovania tréningu | **prešla** (C-044) |
-| 20261115_03 | sledovanie vývoja jazdca | NEOVERENÉ |
-| 20261116_01/02 | kontrakty V1, nákup + výmena (vypínač OFF) | NEOVERENÉ |
-| 20261116_03/04 | bicykel rám/kolesá; ligová tabuľka | NEOVERENÉ |
-| 20261117_01–04 | model V2, OVR F4, stav jazdca, kalendár+plány | NEOVERENÉ (OVR F4 funkcia musí existovať, ak seed prešiel) |
-| 20261119_01 (A) | `potential_to_stars`, `potential_stars` | **prešla** (podľa Mirka) |
-| 20261119_02 (B) | zatvorenie skrytých stĺpcov trhu | **prešla** (podľa Mirka) |
-| 20261119_04 | S1+O5 strop a mladícka podlaha | **prešla** (podľa Mirka) |
-| 20261119_06 | `market_rider_estimates` | **NESPUSTENÁ, pripravená** |
-| 20261122_01 | Sponzori – základ (tabuľky, poistky, bez peňazí) | NEOVERENÉ |
-| 20261122_02 | Katalóg 30 hlavných sponzorov | NEOVERENÉ |
-| 20261122_03 | Generátor ponúk a cieľov | NEOVERENÉ |
-| 20261122_04 | Oprava generátora (jedna firma na hráča, kalendár cieľov) | NEOVERENÉ |
-| 20261122_05 | Stráže pri UPDATE | NEOVERENÉ (staršia správa tvrdila, že ju Mirko spustil 2026-11-22; to nie je potvrdené diagnostikou) |
-| 20261122_06 | 50 vedľajších sponzorov a generátor 3+3 | NEOVERENÉ |
+| 20261114_01/02/03 | sezóna Tour registrácie, ligy/podligy, zámok profilu | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261115_01 | training_security (zamknutie riders/plans) | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261115_02 | pravidlá plánovania tréningu | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261115_03 | sledovanie vývoja jazdca | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261116_01/02 | kontrakty V1, nákup + výmena (vypínač OFF) | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261116_03/04 | bicykel rám/kolesá; ligová tabuľka | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261117_01–04 | model V2, OVR F4, stav jazdca, kalendár+plány | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261119_01 (A) | `potential_to_stars`, `potential_stars` | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261119_02 (B) | zatvorenie skrytých stĺpcov trhu | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261119_04 | S1+O5 strop a mladícka podlaha | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261119_06 | `market_rider_estimates` | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261122_01 | Sponzori – základ (tabuľky, poistky, bez peňazí) | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261122_02 | Katalóg 30 hlavných sponzorov | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261122_03 | Generátor ponúk a cieľov | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261122_04 | Oprava generátora (jedna firma na hráča, kalendár cieľov) | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261122_05 | Stráže pri UPDATE | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
+| 20261122_06 | 50 vedľajších sponzorov a generátor 3+3 | objekty nájdené v produkcii (diagnostika 2026-12-16; odhad z objektov, história neexistuje) |
 
-**Sponzori – zjednotenie rozporu (2026-12-16):** staršie texty tvrdili raz „`_01`–`_04` nespustené, `_05` spustená“, inde „`_01`–`_05` už v produkcii bežali“. Obe tvrdenia sú nepotvrdené (a prvé je navyše vnútorne nepravdepodobné, `_05` má ORDER GUARD a bez `_01`–`_04` by sa odmietla). **Hodnotí sa len výstup `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql` (skupina `migracie`).** Dovtedy sa žiadna migrácia sponzorov nepovažuje za nasadenú.
+**Sponzori – rozpor vyriešený (diagnostika 2026-12-16):** v produkcii existujú očakávané objekty všetkých šiestich migrácií `20261122_01` až `_06`. Staršie tvrdenia „`_01`–`_04` nespustené“ aj „spustená len `_05`“ sú vyvrátené. Stále platí, že ide o odhad z objektov (oficiálna história migrácií neexistuje, migrácie sa púšťali ručne). Ekonomika sponzorov je VYP, v produkcii je 6 ponúk.
 | seed 100 jazdcov | nový trh | **NEOVERENÉ** (Mirko nevedel povedať) |
 | zmazanie 45 starých | čistenie | **NESPUSTENÉ** |
-| 20261130_01 … 20261201_06 | škála zázemia 1–15, akadémia, prepínač tímov (`main`) | NEOVERENÉ (nasadenie nepotvrdené; vypínač VYP) |
-| 20261202_07, _08 | Personál V1 (vetva `feature/personal-v1`) | NEOVERENÉ (nenasadené) |
+| 20261130_01 … 20261201_06 | škála zázemia 1–15, akadémia, prepínač tímov (`main`) | **NENASADENÉ** (objekty v produkcii nenájdené, diagnostika 2026-12-16). Plán: `docs/NASADENIE_8_MIGRACII_PLAN.md` |
+| 20261202_07, _08 | Personál V1 (vetva `feature/personal-v1`) | **NENASADENÉ** (objekty nenájdené). Plán: `docs/NASADENIE_8_MIGRACII_PLAN.md` |
 
 Zdroj stavu (iba trh a tréning, 2026-11-19): Mirkova správa 2026-11-19 18:41 (záloha vytvorená a overená — 66/66 tabuliek; migrácie A, B, S1+O5 prešli; nový kód trhu nasadený, Vercel Ready). Nikdy som sa nepripájal k produkcii. **Overiť:** pustiť `supabase/diagnostics/market_launch/00_predeploy_kontrola_LEN_CITANIE.sql` (iba číta) — povie, ktoré fázy sú SPLNENÉ.
 

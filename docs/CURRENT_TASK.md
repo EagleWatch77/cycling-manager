@@ -1,18 +1,22 @@
-# CURRENT_TASK (prepísané 2026-12-16, po uzavretí stabilizácie)
+# CURRENT_TASK (prepísané 2026-12-16, krok A)
 
-**Stav:** vetva `feature/personal-v1` nad `origin/main` (`0cafb87`), lokálne commity, **nepushnuté, nenasadené**. Personál, akadémia a ostatné vypínače ostávajú VYP. Práca je zastavená a čaká na výsledok produkčnej diagnostiky.
+**Stav:** schválená je iba **príprava kroku A** (kontrola produkcie + záloha). Vetva `feature/krok-a` nad `origin/main` (`02fd668`), nepushnuté. Žiadna zmena produkcie. Produkčné migrácie, push do `main` a zapnutie funkcií **nie sú schválené**.
 
-## Hotové v tejto etape
-- Personál V1 začlenený (vypnutý flagom), vek klubu opravený na skutočnú registráciu (`docs/personal/PERSONAL_VEK_KLUBU.md`).
-- Osirotená `SponsorCatalog` odstránená, všetky testy zelené (typecheck, engine 139, i18n 7×1109, web TS 77/77, SQL 29/29, rollback 16/0).
-- 14 SQL skriptov beží pod pevným testovacím časom (`supabase/tests/fixed_clock.sh`, iba testovací Postgres).
-- Diagnostika `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql` (len čítanie; [POTVRDENÉ históriou] vs [ODHAD z objektov]).
-- Report: `docs/STABILIZACIA_REPORT_2026-12-16.md`. Stav po systémoch: `docs/BIBLIA_PROJEKTU.md` kap. 0.
+## Skutočný stav produkcie (diagnostika 2026-12-16: 59 OK, 26 WARN, 0 FAIL; PostgreSQL 17.12)
+- 26 WARN = 1 chýba história migrácií + 8 nenasadených migrácií + 3 chýbajúce nastavenia (`academy_settings.enabled`, `staff_settings.enabled`, `facility_settings.upgrades_enabled`) + 3 živé vypínače ZAP (zámerne) + 6 tabuliek akadémie + 4 kontroly tabuliek personálu + 1 funkcia `staff_bonus`. Po oprave očakávania vypínačov: 23 WARN.
+- ZAP (ponechať): Tréning V2, Stav jazdca, Kalendár V2. VYP: ekonomika sponzorov, nákup a výmena jazdcov. Akadémia a personál sa zapnú neskôr len v testovacom prostredí.
+- Dáta: 1 účet (od 2026-09-04), 100 jazdcov na trhu, 6 ponúk sponzorov, 0 výsledkov; všetky tabuľky `public` majú RLS.
+- Produkčný web = `02fd668` (nový web nad starou DB; Zázemie ukazuje 1–5 na stupnici 1–15).
+- Nenasadených je 8 migrácií `20261130_01` … `20261202_08`.
+
+## Hotové
+- Stabilizácia a audit sú uzavreté. Plán `docs/NASADENIE_8_MIGRACII_PLAN.md` (7 triggerov, rollback DB + web, záloha, otlačok, samostatný test. projekt).
+- Postup pre majiteľa: `docs/KROK_A_POSTUP.md`.
+- Skúška upgradu `supabase/tests/upgrade_rehearsal.test.sh` **71/0 na PG16 aj PG17.12**; celý SQL balík 30/30 na PG16 a PG17.12; test `sponsors_generator` ošetrený proti náhodnosti.
 
 ## Čaká na majiteľa
-1. Spustiť diagnostiku v Supabase SQL Editore a poslať výstup. Až podľa neho sa označí, čo je v produkcii.
-2. Podľa riadkov „vek klubov“ rozhodnúť, či treba ručne opraviť `profiles.created_at` starších účtov.
-3. Mriežka „dokončeného týždňa“ pre vek klubu (od najbližšieho pondelka) – ponechaná.
+1. Vykonať krok A podľa `docs/KROK_A_POSTUP.md` a poslať výsledky (commit z Vercelu, zelené 02/03 zálohy, súhrn diagnostík).
+2. Potom výslovne schváliť ďalší krok (B testovací projekt; až potom C produkcia).
 
 ## Nezačaté (zámerne)
-Nové bonusy personálu, redizajn Zázemia, Skauting, Bicykle a vybavenie, ekonomika, napojenie pretekového enginu, postup/zostup (existuje iba háčik `staff_apply_league_change`).
+Zapnutie akadémie/personálu, nové bonusy, redizajn Zázemia, Skauting, Bicykle a vybavenie, ekonomika, napojenie pretekového enginu, ďalšie audity.

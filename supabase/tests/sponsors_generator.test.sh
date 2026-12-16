@@ -167,7 +167,8 @@ eq "still no contract except the one test row, no payout" "$(q "select (select c
 echo "== 12. Elite: 10 or 20 weeks, harder goals, never promotion"
 PE=$(q "insert into auth.users default values returning id" | head -1)
 q "update public.profiles set league='elite' where id='$PE'; update public.sponsor_offers set status='rejected' where player_id='$PE'; delete from public.sponsor_player_state where player_id='$PE'" >/dev/null
-for k in 1 2 3 4 5 6 7 8; do q "update public.sponsor_offers set status='rejected' where player_id='$PE' and status='open'; delete from public.sponsor_player_state where player_id='$PE'" >/dev/null; q "select public.sponsor_generate_offers_internal('$PE', now() + interval '$k days')" >/dev/null; done
+# the 10/20-week choice is a pseudo-random function of the (random) player id: generate sets until both lengths appeared (max 40), so the check is not flaky
+for k in $(seq 1 40); do q "update public.sponsor_offers set status='rejected' where player_id='$PE' and status='open'; delete from public.sponsor_player_state where player_id='$PE'" >/dev/null; q "select public.sponsor_generate_offers_internal('$PE', now() + interval '$k days')" >/dev/null; [ $k -ge 8 ] && [ "$(q "select count(distinct duration_weeks) from public.sponsor_offers where player_id='$PE'")" = 2 ] && break; done
 eq "elite offers use 10 and/or 20 weeks only" "$(q "select count(*) from public.sponsor_offers where player_id='$PE' and duration_weeks not in (10,20)")" "0"
 eq "over several sets both 10 and 20 weeks appear" "$(q "select count(distinct duration_weeks) from public.sponsor_offers where player_id='$PE'")" "2"
 eq "elite never gets promotion or Worlds" "$(q "select count(*) from public.sponsor_offers where player_id='$PE' and (goal1_type in ('promotion','winSeason','participateWorlds','top3Worlds','winWorlds') or goal2_type in ('promotion','winSeason','participateWorlds','top3Worlds','winWorlds'))")" "0"

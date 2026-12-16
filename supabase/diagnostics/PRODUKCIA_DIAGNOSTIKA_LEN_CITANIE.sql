@@ -97,9 +97,9 @@ flags(ord, label, tbl, col, expected, note) as (values
   ( 3, 'Sponzori – ekonomika (peniaze)',   'sponsor_settings',           'economy_enabled',     false, 'podpis/výplaty zatiaľ neexistujú'),
   ( 4, 'Sponzori – generátor ponúk',       'sponsor_generator_settings', 'generator_enabled',   true,  'štandardne zapnutý (pauza je vypínač)'),
   ( 5, 'Zázemie – vylepšovanie',           'facility_settings',          'upgrades_enabled',    false, 'čaká na ekonomiku'),
-  ( 6, 'Tréning V2 – model rozvoja',       'development_model_settings', 'enabled',             false, 'plány a rozvoj V2'),
-  ( 7, 'Stav jazdca (únava, forma)',       'rider_state_settings',       'enabled',             false, ''),
-  ( 8, 'Kalendár V2 aktívny',              'game_calendar_settings',     'calendar_v2_active',  false, 'párne týždne preteky, nepárne tréning'),
+  ( 6, 'Tréning V2 – model rozvoja',       'development_model_settings', 'enabled',             true,  'V PRODUKCII ZÁMERNE ZAPNUTÉ (majiteľ 2026-12-16)'),
+  ( 7, 'Stav jazdca (únava, forma)',       'rider_state_settings',       'enabled',             true,  'V PRODUKCII ZÁMERNE ZAPNUTÉ (majiteľ 2026-12-16)'),
+  ( 8, 'Kalendár V2 aktívny',              'game_calendar_settings',     'calendar_v2_active',  true,  'V PRODUKCII ZÁMERNE ZAPNUTÉ (majiteľ 2026-12-16); párne týždne preteky, nepárne tréning'),
   ( 9, 'Nákup z trhu a výmena jazdcov',    'rider_swap_settings',        'enabled',             false, 'kontrakty V1 sa viažu na nákup')
 ),
 flagv as (
