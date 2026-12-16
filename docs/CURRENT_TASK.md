@@ -1,4 +1,4 @@
-# CURRENT_TASK (prepísané 2026-12-16, krok A)
+# CURRENT_TASK (prepísané 2026-12-16, krok A + simulácia trénera)
 
 **Stav:** schválená je iba **príprava kroku A** (kontrola produkcie + záloha). Vetva `feature/krok-a` nad `origin/main` (`02fd668`), nepushnuté. Žiadna zmena produkcie. Produkčné migrácie, push do `main` a zapnutie funkcií **nie sú schválené**.
 
@@ -13,6 +13,9 @@
 - Stabilizácia a audit sú uzavreté. Plán `docs/NASADENIE_8_MIGRACII_PLAN.md` (7 triggerov, rollback DB + web, záloha, otlačok, samostatný test. projekt).
 - Postup pre majiteľa: `docs/KROK_A_POSTUP.md`.
 - Skúška upgradu `supabase/tests/upgrade_rehearsal.test.sh` **71/0 na PG16 aj PG17.12**; celý SQL balík 30/30 na PG16 a PG17.12; test `sponsors_generator` ošetrený proti náhodnosti.
+
+## Simulácia trénera (hotová, nič nezapojené do hry)
+Výsledky a odporúčanie: `docs/sim-trener/SIMULACIA_TRENER_VYSLEDKY.md` (kód `tools/sim-trener/`). Odporúčanie 20 % (okno 20–25 %); definitívny bonus ešte NIE JE rozhodnutý, `staff_bonus` ostáva neutrálny. Technické nasadenie akadémie a personálu je odložené.
 
 ## Čaká na majiteľa
 1. Vykonať krok A podľa `docs/KROK_A_POSTUP.md` a poslať výsledky (commit z Vercelu, zelené 02/03 zálohy, súhrn diagnostík).
