@@ -16,7 +16,7 @@ as() { printf "set role authenticated;\nselect set_config('request.jwt.claim.sub
 cleanup() { "$PGBIN/pg_ctl" -D "$DIR/data" -m immediate stop >/dev/null 2>&1; }
 trap cleanup EXIT
 "$PGBIN/initdb" -D "$DIR/data" -A trust >/dev/null
-"$PGBIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR" -l "$DIR/log" -w start >/dev/null
+. "$(dirname "$0")/fixed_clock.sh"; fixed_clock_start "$PGBIN" "$DIR" "$PORT"   # controlled clock (see fixed_clock.sh)
 cat > "$DIR/stub.sql" <<'SQL'
 do $x$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
@@ -146,6 +146,24 @@ for AGE in "0 20" "9 20" "10 40" "19 40" "20 60" "30 80" "40 100" "400 100"; do
   MX=$(maxexp "$IDS"); [ "$MX" -le "$2" ] && ok "club age $1 weeks: max offered experience $MX <= $2" || bad "club age $1 weeks" "max $MX > $2"
 done
 IDS=""; for i in $(seq 1 25); do X=$(mkmgr elite 0 "$M5"); IDS="$IDS${IDS:+,}'$X'"; q "select public.staff_ensure_offers('$X', timestamptz '$M5')" >/dev/null; done
+# ---- 5b2. club age comes from the REAL registration (profiles.created_at), on the Monday grid, never clamped to the global calendar start (2026-08-17)
+setcreated() { q "update public.profiles set created_at = timestamptz '$2' where id='$1'" >/dev/null; }
+season_at() { q "select public.staff_club_season('$1', timestamptz '$2')"; }
+CA=$(mkplayer); setcreated "$CA" "2026-06-01 12:00:00+00"          # registered BEFORE the calendar start; first Monday on/after = 2026-06-08
+eq "club registered 2026-06-01 is 27 completed weeks old on 2026-12-14 -> season 3 (not 17 weeks / season 2 from the calendar start)" "$(season_at $CA '2026-12-14 00:00:00+00')" "3"
+eq "same club: 9 completed weeks on 2026-08-16 23:59:59 -> still season 1" "$(season_at $CA '2026-08-16 23:59:59+00')" "1"
+eq "same club: 10 completed weeks on 2026-08-17 00:00 -> season 2" "$(season_at $CA '2026-08-17 00:00:00+00')" "2"
+CB=$(mkplayer); setcreated "$CB" "2026-12-02 12:00:00+00"          # Wednesday: first boundary Monday 2026-12-07
+eq "a new club has season 1 on the day it is created" "$(season_at $CB '2026-12-02 12:00:00+00')" "1"
+eq "a club 9 completed weeks old is still season 1 (2027-02-14 23:59:59)" "$(season_at $CB '2027-02-14 23:59:59+00')" "1"
+eq "a club with 10 completed weeks is season 2 (2027-02-15 00:00)" "$(season_at $CB '2027-02-15 00:00:00+00')" "2"
+eq "a club with 40 completed weeks is season 5 (2027-09-13 00:00)" "$(season_at $CB '2027-09-13 00:00:00+00')" "5"
+eq "a club with 39 completed weeks is season 4 (2027-09-12 23:59:59)" "$(season_at $CB '2027-09-12 23:59:59+00')" "4"
+CC=$(mkplayer); setcreated "$CC" "2026-12-07 00:00:00+00"          # exactly on a Monday boundary: that week counts
+eq "registered exactly on a Monday 00:00: 10 weeks later it is season 2" "$(season_at $CC '2027-02-15 00:00:00+00')" "2"
+CD=$(mkplayer); setcreated "$CD" "2026-02-02 12:00:00+00"          # far older than the game itself
+eq "a club registered months before the calendar start is season 5 long before a new club could be" "$(season_at $CD '2026-12-14 00:00:00+00')" "5"
+eq "a new club of the same day stays season 1 in the same moment (no benefit from the later global season)" "$(season_at $CB '2026-12-14 00:00:00+00')" "1"
 t "a brand-new manager joining a running game (week 52) starts with 1-20 % (375 offers)" "select count(*) = 375 and min(experience) >= 1 and max(experience) <= 20 from public.staff_offers where period = public.sponsor_week_key(timestamptz '$M5') and manager_id in ($IDS)"
 IDS=""; for i in $(seq 1 25); do X=$(mkmgr elite 40 "$M5"); IDS="$IDS${IDS:+,}'$X'"; q "select public.staff_ensure_offers('$X', timestamptz '$M5')" >/dev/null; done
 t "a club of season 5+ can see offers above 60 %" "select max(experience) > 60 from public.staff_offers where period = public.sponsor_week_key(timestamptz '$M5') and manager_id in ($IDS)"
@@ -334,7 +352,8 @@ q "update public.profiles set league = 'amateur' where id='$Q'" >/dev/null      
 has "an ended career cannot be edited afterwards (so a late job must use the game date up front)" "$(q "update public.staff_members set ended_at = timestamptz '$M0' + interval '12 weeks' where id='$QM'" 2>&1)" "staff_career_ended"
 Q2=$(mkmgr continental 60)
 q "select public.staff_ensure_offers('$Q2', timestamptz '$M0')" >/dev/null
-QO2=$(offers_of $Q2 sports_director "$M0" | sed -n 1p)
+# the offers are random: pick the one with the LOWEST experience so that start + 24 never reaches the 100 % cap (a random start above 76 made this check flaky)
+QO2=$(q "select id from public.staff_offers where manager_id='$Q2' and profession='sports_director' and period=public.sponsor_week_key(timestamptz '$M0') and status='open' order by experience, slot limit 1")
 QM2=$(q "select public.staff_hire_at('$Q2','$QO2',false,timestamptz '$M0')")
 q "alter table public.profiles disable trigger staff_profiles_league_after" >/dev/null
 q "update public.profiles set league = 'amateur' where id='$Q2'" >/dev/null       # the league changed while the hook was off (data fix) ...

@@ -40,14 +40,14 @@ Dôležité rozlíšenie, ktoré drží celá Biblia: **SCHVÁLENÝ NÁVRH** (č
 | Trh jazdcov | `main` | áno | NEOVERENÉ | – | seed 100 jazdcov v produkcii nepotvrdený |
 | Ligy a podligy | `main` | áno (84) | NEOVERENÉ | – | postup/zostup neexistuje |
 | Akadémia U19/U23 + prepínač tímov | `main` | áno (102/57/42/49/77) | NEOVERENÉ | VYP (`academy_settings`) | automatická výmena jazdca a trh juniorov neimplementované |
-| Personál V1 | vetva `feature/personal-v1` (lokálny commit, nepushnuté) | áno (200 SQL, 98 TS) | NEOVERENÉ (nenasadené) | VYP (`staff_settings`, nezávislý od akadémie) | bonusy neutrálne, platy predbežné a nikde sa neodpočítavajú |
+| Personál V1 | vetva `feature/personal-v1` (lokálne commity, nepushnuté) | áno (211 SQL, TS testy) | NEOVERENÉ (nenasadené) | VYP (`staff_settings`, nezávislý od akadémie) | bonusy neutrálne, platy predbežné a nikde sa neodpočítavajú |
 | Sponzori (ponuky, ciele, katalóg 30+50, logá) | `main` | áno (36+81+114+91+60) | **NEOVERENÉ, zdroje sa rozchádzajú** | `economy_enabled` VYP | bez podpisu, výplat a ukončenia |
 | Pretekový engine | `main` (balík) | áno (139) | – | – | web ho nevolá |
 | Výsledky pretekov, rebríčky s bodmi, postup/zostup | – | – | – | – | **neimplementované** |
 | Financie, Skauting, Oznámenia, Nastavenia | `main` | – | – | – | iba vizuálna kostra |
 | Zázemie, Bicykle | `main` | áno (85) | NEOVERENÉ | `upgrades_enabled` VYP | `BALANCE_PLACEHOLDER` |
 
-**Stav testov (2026-12-16, `origin/main` + personál):** typecheck OK, engine 139/139, `i18n:check` 7×1 109 kľúčov, web TS 77/78 súborov (padá `sponsors/catalog.test.ts`, staršia chyba, pozri `docs/CURRENT_TASK.md`), SQL 30 skriptov. Dátumové testy `academy_departure`, `academy_races` a `sponsors_fixes` boli opravené pevným testovacím časom (`supabase/tests/fixed_clock.sh`) a dátumovo nezávislým výberom týždňa; herné pravidlá sa nemenili.
+**Stav testov (2026-12-16, čerstvý export commitu `feature/personal-v1`):** typecheck OK, engine 139/139, `i18n:check` 7×1 109 kľúčov, web TS 77/77 súborov, SQL 29/29 skriptov (personál `staff.test.sh` 211/0), rollback `s1o5` 16/0. SQL testy sa spúšťajú pod pevným testovacím časom (`supabase/tests/fixed_clock.sh`, iba testovací Postgres) a prešli aj pri reálnych hodinách posunutých na 2027-03-10 a 2028-02-20 (a do minulosti 2026-10-05, pozri report). Produkčný build v sandboxe padá iba na stiahnutí Google Fonts; bez nich prešiel. Podrobnosti: `docs/STABILIZACIA_REPORT_2026-12-16.md`.
 
 ---
 

@@ -136,4 +136,6 @@ Index of reports: `packages/race-engine/README.md`.
 ## Stabilizácia po audite (2026-12-16)
 - S1 Testy závislé od reálneho dátumu sa spúšťajú pod pevným testovacím časom (`supabase/tests/fixed_clock.sh`, libfaketime) alebo si čas odvodia z DB; herné pravidlá a očakávané hodnoty sa kvôli zelenému testu nemenia.
 - S2 Migrácia sa nepovažuje za nasadenú bez výstupu `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql`. Rozpor v dokumentoch o sponzoroch `_01`–`_05` je vedený ako NEOVERENÉ.
-- S3 `catalog.test.ts` ostáva červený do schválenia zmazania osirotenej `SponsorCatalog.tsx` + jej testu (otvorené).
+- S3 (schválené majiteľom 2026-12-16) Osirotená `SponsorCatalog.tsx` + jej test zmazané po overení, že ju nič nepoužíva; `catalog.test.ts` ostáva a stále overuje schválených 30+50 mien a to, že stránka katalóg nevypisuje.
+- S4 Vek klubu pre kvalitu ponúk personálu = dokončené týždne od skutočnej registrácie (`profiles.created_at`), bez orezania na začiatok kalendára (`staff_club_full_weeks`). Detail: `docs/personal/PERSONAL_VEK_KLUBU.md`. Ručné úpravy dátumov registrácie starších účtov len po schválení.
+- S5 Všetky SQL testy závislé od „teraz“ bežia pod pevným testovacím časom (`fixed_clock.sh`), nikdy nie v produkčnom kóde.

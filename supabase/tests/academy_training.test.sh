@@ -16,7 +16,7 @@ as() { printf "set role authenticated;\nselect set_config('request.jwt.claim.sub
 cleanup() { "$PGBIN/pg_ctl" -D "$DIR/data" -m immediate stop >/dev/null 2>&1; }
 trap cleanup EXIT
 "$PGBIN/initdb" -D "$DIR/data" -A trust >/dev/null
-"$PGBIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR" -l "$DIR/log" -w start >/dev/null
+. "$(dirname "$0")/fixed_clock.sh"; fixed_clock_start "$PGBIN" "$DIR" "$PORT"   # controlled clock (see fixed_clock.sh)
 cat > "$DIR/stub.sql" <<'SQL'
 do $x$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;

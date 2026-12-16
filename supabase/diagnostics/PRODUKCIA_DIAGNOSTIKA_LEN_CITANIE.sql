@@ -9,6 +9,8 @@
 -- a počty riadkov (count(*)) cez query_to_xml, ktorá sa pre neexistujúcu tabuľku ani nezavolá (chýbajúce objekty teda skript nezhodia).
 -- Nezobrazuje žiadne osobné ani herné údaje manažérov: žiadne ID, e-maily, mená ani obsah riadkov, iba počty a nastavenia (vypínače, začiatok kalendára).
 --
+-- DÔKAZY O MIGRÁCIÁCH: každý riadok skupiny „migracie“ začína [POTVRDENÉ históriou migrácií] (Supabase má v supabase_migrations.schema_migrations presný záznam) alebo
+-- [ODHAD z existujúcich objektov, nie história] (tabuľka s históriou neexistuje alebo záznam chýba). Pri ručnom spúšťaní v SQL Editore bude takmer vždy ODHAD.
 -- DÔLEŽITÉ O VÝZNAME: „migrácia nájdená“ znamená, že objekty (tabuľky, funkcie, stĺpce, triggery), ktoré migrácia vytvára, v databáze existujú. Je to silný
 -- dôkaz, no nie záznam o histórii spustenia. Ak Supabase vedie tabuľku supabase_migrations.schema_migrations, jej obsah sa ukáže zvlášť (riadky „history“).
 -- Ak je migrácia za vypínačom, „nasadená“ ešte neznamená „zapnutá“: vypínače sú v skupine „flag“.
@@ -48,7 +50,7 @@ mig(ord, id, sigs) as (values
   (28, '20261130_04_academy_junior_races',      array['tbl:academy_tour_entries','tbl:academy_tour_stage_scores']),
   (29, '20261130_05_academy_departure',         array['fn:academy_depart_junior','fn:academy_set_successor']),
   (30, '20261201_06_academy_founding',          array['tbl:academy_manager_state','fn:academy_found','fn:academy_set_team','fn:academy_my_state']),
-  (31, '20261202_07_staff_foundation',          array['tbl:staff_settings','tbl:staff_offers','tbl:staff_members','tbl:staff_events','fn:staff_my_state','fn:staff_hire']),
+  (31, '20261202_07_staff_foundation',          array['tbl:staff_settings','tbl:staff_offers','tbl:staff_members','tbl:staff_events','fn:staff_my_state','fn:staff_hire','fn:staff_club_full_weeks']),
   (32, '20261202_08_staff_league_hook',         array['fn:staff_apply_league_change','trg:staff_profiles_league_after'])
 ),
 sig as (
@@ -67,10 +69,24 @@ sig as (
     end as found
   from mig m cross join lateral unnest(m.sigs) as s(sig)
 ),
+-- skutočná história: len ak Supabase vedie supabase_migrations.schema_migrations A obsahuje riadok s týmto presným názvom/verziou. Inak ide iba o ODHAD z objektov.
+hist as (
+  select to_regclass('supabase_migrations.schema_migrations') is not null as has_hist,
+         coalesce((select count(*) from information_schema.columns k where k.table_schema = 'supabase_migrations' and k.table_name = 'schema_migrations' and k.column_name in ('version','name')), 0) as cols
+),
 migr as (
-  select ord, id, count(*) as total, count(*) filter (where found) as hit,
-         string_agg(sig, ', ' order by sig) filter (where not found) as missing
-  from sig group by ord, id
+  select g.ord, g.id, g.total, g.hit, g.missing,
+         case when h.has_hist and h.cols >= 1 then
+           (xpath('/row/c/text()', query_to_xml(
+              format('select count(*) as c from supabase_migrations.schema_migrations where version = %L %s', g.id,
+                     case when exists (select 1 from information_schema.columns k where k.table_schema = 'supabase_migrations' and k.table_name = 'schema_migrations' and k.column_name = 'name')
+                          then format('or name = %L', g.id) else '' end), false, true, '')))[1]::text::int > 0
+         else false end as confirmed
+  from (
+    select ord, id, count(*) as total, count(*) filter (where found) as hit,
+           string_agg(sig, ', ' order by sig) filter (where not found) as missing
+    from sig group by ord, id
+  ) g cross join hist h
 ),
 -- ---------------------------------------------------------------------------------------------------------------------------------------------------
 -- 2) VYPÍNAČE (feature flagy). Formát: názov, tabuľka, stĺpec, očakávaná hodnota (štandardne VYP = false; generátor ponúk sponzorov je štandardne zapnutý)
@@ -196,9 +212,15 @@ r(grp, ord, area, chk, status, detail) as (
   -- migrácie
   select 2, ord, 'migracie', id,
          case when hit = total then 'OK' when hit = 0 then 'WARN' else 'FAIL' end,
-         case when hit = total then 'odtlačok nájdený (' || hit || '/' || total || ')'
+         case when confirmed then '[POTVRDENÉ históriou migrácií] ' else '[ODHAD z existujúcich objektov, nie história] ' end ||
+         case when hit = total then 'objekty nájdené (' || hit || '/' || total || ')'
               when hit = 0 then 'nenájdená (žiadny z ' || total || ' objektov) – v poriadku, ak ešte nebola nasadená'
               else 'ČIASTOČNE nasadená (' || hit || '/' || total || '), chýba: ' || missing end
+  from migr
+  union all
+  select 2, 100, 'migracie', 'súhrn dôkazov o migráciách', 'OK',
+         count(*) filter (where confirmed) || ' potvrdených históriou, ' || count(*) filter (where not confirmed and hit = total) || ' len odhad z objektov (kompletné), '
+         || count(*) filter (where hit > 0 and hit < total) || ' čiastočné, ' || count(*) filter (where hit = 0) || ' nenájdené (z ' || count(*) || ')'
   from migr
   union all
   -- vypínače
@@ -242,6 +264,25 @@ r(grp, ord, area, chk, status, detail) as (
               else n::text || case when rule = 'zero' and n > 0 then ' (očakávané 0)'
                                    when rule like 'eq:%' and n <> split_part(rule, ':', 2)::bigint then ' (očakávané ' || split_part(rule, ':', 2) || ')' else '' end end
   from cntv
+  union all
+  select 5, 40, 'personal', 'vek klubov: najstarší klub a počet klubov registrovaných pred začiatkom kalendára',
+         case when not (to_regclass('public.profiles') is not null and exists (select 1 from information_schema.columns k where k.table_schema='public' and k.table_name='profiles' and k.column_name='created_at')) then 'WARN'
+              else 'OK' end,
+         case when not (to_regclass('public.profiles') is not null and exists (select 1 from information_schema.columns k where k.table_schema='public' and k.table_name='profiles' and k.column_name='created_at'))
+              then 'profiles.created_at neexistuje: vek klubu sa nedá určiť'
+              else 'najstarší účet: ' || coalesce((xpath('/row/c/text()', query_to_xml('select min(created_at)::date::text as c from public.profiles', false, true, '')))[1]::text, '-')
+                   || '; účtov spolu: ' || (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.profiles', false, true, '')))[1]::text
+                   || '; z toho registrovaných pred 2026-08-17 (vek klubu sa im počíta zo skutočnej registrácie): '
+                   || (xpath('/row/c/text()', query_to_xml($q$select count(*) as c from public.profiles where created_at < timestamptz '2026-08-17 00:00:00+00'$q$, false, true, '')))[1]::text
+         end
+  union all
+  select 5, 41, 'personal', 'vek klubov: účty bez dôveryhodného dátumu registrácie (created_at v budúcnosti)',
+         case when not (to_regclass('public.profiles') is not null and exists (select 1 from information_schema.columns k where k.table_schema='public' and k.table_name='profiles' and k.column_name='created_at')) then 'WARN'
+              when (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.profiles where created_at > now() + interval ''1 day''', false, true, '')))[1]::text::int > 0 then 'FAIL'
+              else 'OK' end,
+         case when not (to_regclass('public.profiles') is not null and exists (select 1 from information_schema.columns k where k.table_schema='public' and k.table_name='profiles' and k.column_name='created_at'))
+              then 'nedá sa overiť'
+              else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.profiles where created_at > now() + interval ''1 day''', false, true, '')))[1]::text || ' účtov s dátumom registrácie v budúcnosti (očakávané 0)' end
   union all
   -- bezpečnosť a skryté hodnoty trhu
   select 6, 1, 'trh', 'skryté stĺpce trhu nie sú čitateľné pre hráčov (rola authenticated)',

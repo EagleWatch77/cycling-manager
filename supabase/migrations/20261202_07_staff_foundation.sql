@@ -270,6 +270,16 @@ begin
   return least(p_max, 1);
 end $$;
 
+-- COMPLETED weeks of a CLUB on the Monday 00:00 UTC grid, counted from the REAL registration. Unlike staff_full_weeks it is NOT clamped to the global calendar start
+-- (a club registered before 2026-08-17 keeps its true age; a club registered later can never look older than it is). The first boundary is the first Monday 00:00 UTC
+-- at or after the registration (a registration exactly on a boundary counts that week). Before the first boundary: 0.
+create or replace function public.staff_club_full_weeks(p_created timestamptz, p_at timestamptz) returns int
+language sql stable as $$
+  with c as (select (p_created at time zone 'utc')::date as d, ((p_created at time zone 'utc')::time = time '00:00') as on_midnight),
+       f as (select d + case when on_midnight and ((public.game_season_one_start() - d) % 7 + 7) % 7 = 0 then 0
+                             else (((public.game_season_one_start() - d) % 7 + 7) % 7) + case when ((public.game_season_one_start() - d) % 7 + 7) % 7 = 0 then 7 else 0 end end as first_monday from c)
+  select greatest(0, floor(((p_at at time zone 'utc')::date - f.first_monday) / 7.0))::int from f $$;
+
 -- the club season (1..5) from the day the club was founded (the account's profile row; the trigger sets it at registration and the client cannot change it)
 create or replace function public.staff_club_season(p_manager uuid, p_at timestamptz) returns int
 language plpgsql stable security definer set search_path = public as $$
@@ -277,7 +287,7 @@ declare v_created timestamptz;
 begin
   select created_at into v_created from public.profiles where id = p_manager;
   if not found then raise exception 'profile_not_found'; end if;
-  return least(5, public.staff_full_weeks(v_created, null, p_at) / (public.staff_cfg('offers') ->> 'clubSeasonWeeks')::int + 1);
+  return least(5, public.staff_club_full_weeks(v_created, p_at) / (public.staff_cfg('offers') ->> 'clubSeasonWeeks')::int + 1);
 end $$;
 
 -- fills every MISSING slot of the CURRENT period for every unlocked profession. Idempotent (unique key), serialised per manager, never rewrites an existing row.

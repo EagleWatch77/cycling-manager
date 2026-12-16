@@ -3,7 +3,7 @@
 begin;
 drop function if exists public.staff_my_state(), public.staff_hire(uuid, boolean), public.staff_dismiss(uuid), public.staff_ack_events();
 drop function if exists public.staff_state_at(uuid, timestamptz), public.staff_hire_at(uuid, uuid, boolean, timestamptz), public.staff_dismiss_at(uuid, uuid, timestamptz);
-drop function if exists public.staff_end_locked(uuid, text, timestamptz), public.staff_ensure_offers(uuid, timestamptz), public.staff_club_season(uuid, timestamptz);
+drop function if exists public.staff_end_locked(uuid, text, timestamptz), public.staff_ensure_offers(uuid, timestamptz), public.staff_club_season(uuid, timestamptz), public.staff_club_full_weeks(timestamptz, timestamptz);
 drop function if exists public.staff_draw_experience(int), public.staff_draw_identity(), public.staff_rand();
 drop function if exists public.staff_bonus(uuid, text, timestamptz), public.staff_member_stats(text, int, timestamptz, timestamptz, timestamptz);
 drop function if exists public.staff_salary(text, int, int), public.staff_salary_periods(int, int), public.staff_experience(int, int), public.staff_full_weeks(timestamptz, timestamptz, timestamptz);

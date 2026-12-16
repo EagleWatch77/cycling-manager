@@ -1,16 +1,18 @@
-# CURRENT_TASK (prepísané 2026-12-16)
+# CURRENT_TASK (prepísané 2026-12-16, po uzavretí stabilizácie)
 
-**Stabilizácia po audite.** Vetva `feature/personal-v1` (nad `origin/main` = `0cafb87`), tri lokálne commity, **nepushnuté, nenasadené**:
-1. Personál V1 (vypnutý flagom `staff_settings.enabled`, nezávislý od akadémie) – migrácie `20261202_07`, `_08`.
-2. Stabilizácia testov: `supabase/tests/fixed_clock.sh` (libfaketime, štart 2026-12-02) pre `academy_departure`, `academy_races`; `sponsors_fixes` má dátumovo nezávislý výber týždňa. Pravidlá hry sa nemenili.
-3. Dokumentácia + produkčná diagnostika `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql` (jeden SELECT, OK/WARN/FAIL, bez osobných údajov, otestovaný v READ ONLY transakcii na prázdnej / základnej / plnej DB).
+**Stav:** vetva `feature/personal-v1` nad `origin/main` (`0cafb87`), lokálne commity, **nepushnuté, nenasadené**. Personál, akadémia a ostatné vypínače ostávajú VYP. Práca je zastavená a čaká na výsledok produkčnej diagnostiky.
 
-## Čaká na rozhodnutie majiteľa
-- **`sponsors/catalog.test.ts` (staršia chyba, nie z personálu):** test vyžaduje, aby `components/sponsors/SponsorCatalog.tsx` neexistoval (stránka katalóg už nevypisuje). Komponent je osirotený a má vlastný prechádzajúci test `SponsorCatalog.test.tsx`. Jediná oprava = zmazať komponent + jeho test; bez schválenia sa nerobí (nemažú sa testy).
-- Pre `s1o5_revert_procedure.test.sh`: padá iba tento jediný TS krok (rovnaký na čistom `origin/main`). Skript MENÍ strom, spúšťať len ako root na KÓPII.
-- Z produkcie: spustiť diagnostiku v Supabase SQL Editore a poslať výstup (bez úprav). Až podľa neho sa môže v Biblii označiť čokoľvek ako „overené v produkcii“.
+## Hotové v tejto etape
+- Personál V1 začlenený (vypnutý flagom), vek klubu opravený na skutočnú registráciu (`docs/personal/PERSONAL_VEK_KLUBU.md`).
+- Osirotená `SponsorCatalog` odstránená, všetky testy zelené (typecheck, engine 139, i18n 7×1109, web TS 77/77, SQL 29/29, rollback 16/0).
+- 14 SQL skriptov beží pod pevným testovacím časom (`supabase/tests/fixed_clock.sh`, iba testovací Postgres).
+- Diagnostika `supabase/diagnostics/PRODUKCIA_DIAGNOSTIKA_LEN_CITANIE.sql` (len čítanie; [POTVRDENÉ históriou] vs [ODHAD z objektov]).
+- Report: `docs/STABILIZACIA_REPORT_2026-12-16.md`. Stav po systémoch: `docs/BIBLIA_PROJEKTU.md` kap. 0.
+
+## Čaká na majiteľa
+1. Spustiť diagnostiku v Supabase SQL Editore a poslať výstup. Až podľa neho sa označí, čo je v produkcii.
+2. Podľa riadkov „vek klubov“ rozhodnúť, či treba ručne opraviť `profiles.created_at` starších účtov.
+3. Mriežka „dokončeného týždňa“ pre vek klubu (od najbližšieho pondelka) – ponechaná.
 
 ## Nezačaté (zámerne)
-Nové bonusy personálu, redizajn Zázemia, Skauting, Bicykle a vybavenie, napojenie pretekového enginu, postup/zostup (existuje iba háčik `staff_apply_league_change`).
-
-Stav po systémoch: `docs/BIBLIA_PROJEKTU.md` kap. 0.
+Nové bonusy personálu, redizajn Zázemia, Skauting, Bicykle a vybavenie, ekonomika, napojenie pretekového enginu, postup/zostup (existuje iba háčik `staff_apply_league_change`).

@@ -20,7 +20,7 @@ if [ -z "${REF:-}" ]; then REF="$DIR/ref.json"; (cd "$REPO/apps/web" && npx --no
 ref() { python3 -c "import json; d=json.load(open('$REF')); print($1)"; }
 
 "$PGBIN/initdb" -D "$DIR/data" -A trust >/dev/null
-"$PGBIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR" -l "$DIR/log" -w start >/dev/null
+. "$(dirname "$0")/fixed_clock.sh"; fixed_clock_start "$PGBIN" "$DIR" "$PORT"   # controlled clock: the scenario assumes a game season/week (see fixed_clock.sh)
 cat > "$DIR/stub.sql" <<'SQL'
 do $x$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;

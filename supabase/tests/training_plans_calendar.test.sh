@@ -17,7 +17,7 @@ q() { psqlc t -c "$1"; }
 as() { printf "set role authenticated;\nselect set_config('request.jwt.claim.sub','%s',false);\n%s\n" "$1" "$2" | psqlc t | tail -n +2; }
 trap '"$PGBIN/pg_ctl" -D "$DIR/data" -m immediate stop >/dev/null 2>&1' EXIT
 cal() { python3 -c "import json; d=json.load(open('$CAL')); print($1)"; }
-"$PGBIN/initdb" -D "$DIR/data" -A trust >/dev/null; "$PGBIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR" -l "$DIR/log" -w start >/dev/null
+"$PGBIN/initdb" -D "$DIR/data" -A trust >/dev/null; . "$(dirname "$0")/fixed_clock.sh"; fixed_clock_export; fixed_clock_start "$PGBIN" "$DIR" "$PORT"   # controlled clock (see fixed_clock.sh)
 cat > "$DIR/stub.sql" <<'SQL'
 do $x$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
